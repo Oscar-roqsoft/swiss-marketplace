@@ -145,11 +145,11 @@ const categories = [
 ]
 
 const bestSellers = [
-  { id: 1, name: 'Wireless Bluetooth Earbuds', price: 42500,  oldPrice: 55000,  rating: 4.8, reviews: 120, image: '/electronics.png',  badge: 'Best Seller' },
-  { id: 2, name: 'Smart Watch Series 8',       price: 65000,  oldPrice: 80000,  rating: 4.7, reviews: 89,  image: '/fashion.png',    badge: 'Popular' },
-  { id: 3, name: 'Laptop Backpack',            price: 35000,  oldPrice: 45000,  rating: 4.6, reviews: 64,  image: '/electronics.png', badge: '' },
-  { id: 4, name: 'Premium Running Shoes',      price: 48000,  oldPrice: 60000,  rating: 4.9, reviews: 156, image: '/fashion.png',    badge: 'Hot' },
-  { id: 5, name: 'Digital Camera',             price: 185000, oldPrice: 220000, rating: 4.8, reviews: 45,  image: '/electronics.png',   badge: '' }
+  { id: 1, name: 'Wireless Bluetooth Earbuds', price: 42500,  oldPrice: 55000,  rating: 4.8, reviews: 120, image: '/images/products/earbuds.jpg',  badge: 'Best Seller' },
+  { id: 2, name: 'Smart Watch Series 8',       price: 65000,  oldPrice: 80000,  rating: 4.7, reviews: 89,  image: '/images/products/watch.jpg',    badge: 'Popular' },
+  { id: 3, name: 'Laptop Backpack',            price: 35000,  oldPrice: 45000,  rating: 4.6, reviews: 64,  image: '/images/products/backpack.jpg', badge: '' },
+  { id: 4, name: 'Premium Running Shoes',      price: 48000,  oldPrice: 60000,  rating: 4.9, reviews: 156, image: '/images/products/shoes.jpg',    badge: 'Hot' },
+  { id: 5, name: 'Digital Camera',             price: 185000, oldPrice: 220000, rating: 4.8, reviews: 45,  image: '/images/products/camera.jpg',   badge: '' }
 ]
 
 // Optional: wire to stores
