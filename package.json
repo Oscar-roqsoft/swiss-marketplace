@@ -1,0 +1,39 @@
+{
+  "name": "nuxt-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@google-translate-select/vue3": "^0.1.9",
+    "@pinia/nuxt": "^0.5.1",
+    "@splidejs/vue-splide": "^0.6.12",
+    "@tawk.to/tawk-messenger-vue-3": "^1.0.3",
+    "browser-image-compression": "^2.0.2",
+    "feather-icons": "^4.29.2",
+    "gsap": "^3.12.5",
+    "lucide-vue-next": "^0.577.0",
+    "nuxt": "^3.9.0",
+    "nuxtjs-naive-ui": "^1.0.2",
+    "pinia": "^2.2.4",
+    "qrcode": "^1.5.4",
+    "seey": "^1.0.0",
+    "vue": "^3.4.6",
+    "vue-lazy-loading": "^1.0.3",
+    "vue-router": "latest",
+    "vue-virtual-scroller": "^2.0.0-beta.8"
+  },
+  "devDependencies": {
+    "@pinia-plugin-persistedstate/nuxt": "^1.2.1",
+    "autoprefixer": "^10.4.20",
+    "naive-ui": "^2.39.0",
+    "postcss": "^8.4.45",
+    "tailwindcss": "^3.4.10",
+    "vfonts": "^0.0.3"
+  }
+}

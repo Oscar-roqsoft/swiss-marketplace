@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ================= LIGHT ================= */
+/* ================= LIGHT ================= */
+:root {
+    --color-page:    247 248 250;   /* #F7F8FA */
+    --color-surface: 255 255 255;   /* #FFFFFF */
+    --color-subtle:  243 244 246;   /* #F3F4F6 */
+    --color-raised:  255 255 255;   /* #FFFFFF */
+    --color-border:  229 231 235;   /* #E5E7EB */
+    --color-border-strong: 209 213 219; /* #D1D5DB */
+    --color-ink:     15 23 42;      /* #0F172A  slate-900 — richer than pure gray */
+    --color-muted:   71 85 105;     /* #475569  slate-600 */
+    --color-faint:   148 163 184;   /* #94A3B8  slate-400 */
+    --color-primary: 37 99 235;     /* #2563EB  blue-600 */
+    --color-primary-hover: 29 78 216; /* #1D4ED8  blue-700 */
+    --color-success: 16 185 129;    /* #10B981 */
+    --color-warning: 245 158 11;    /* #F59E0B */
+    --color-danger:  239 68 68;     /* #EF4444 */
+  
+    color-scheme: light;
+  }
+
+/* ================= DARK ================= */
+/* ================= DARK (modern) ================= */
+html.dark {
+    /* ---- Surfaces: 4-step elevation ladder ---- */
+    --color-page:    8 11 20;       /* #080B14  deepest canvas */
+    --color-surface: 18 22 33;      /* #121621  cards, navbar */
+    --color-subtle:  27 32 46;      /* #1B202E  inputs, chips */
+    --color-raised:  34 40 56;      /* #222838  hover, elevated */
+  
+    /* ---- Borders: visible but not harsh ---- */
+    --color-border:  46 53 72;      /* #2E3548  main hairline */
+    --color-border-strong: 62 71 94;/* #3E475E  stronger divider */
+  
+    /* ---- Text: crisp 3-tier hierarchy ---- */
+    --color-ink:     237 241 247;   /* #EDF1F7  near-white, slight blue tint */
+    --color-muted:   148 163 184;   /* #94A3B8  slate-400 */
+    --color-faint:   100 116 139;   /* #64748B  slate-500 */
+  
+    /* ---- Accent: electric blue (brighter than blue-400) ---- */
+    --color-primary: 59 130 246;    /* #3B82F6  blue-500 — vivid */
+    --color-primary-hover: 96 165 250; /* #60A5FA  blue-400 */
+  
+    /* ---- Semantic states ---- */
+    --color-success: 52 211 153;    /* #34D399  emerald-400 */
+    --color-warning: 251 191 36;    /* #FBBF24  amber-400 */
+    --color-danger:  248 113 113;   /* #F87171  red-400 */
+  
+    color-scheme: dark;
+  }
+
+/* Page canvas + base text */
+html, body {
+  background-color:#080B14;
+  color: #0F172A;
+  overflow: hidden;
+}
+
+/* Smooth cross-fade while toggling only */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease !important;
+}
