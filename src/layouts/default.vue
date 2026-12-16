@@ -18,48 +18,53 @@
               </span>
             </NuxtLink>
   
-            <!-- Search -->
+            <!-- search bar -->
             <form
-              @submit.prevent="searchProducts"
-              class="group flex max-w-2xl flex-1 items-center rounded-xl border border-[#E5E7EB] bg-[#F3F4F6] px-4
-                     transition focus-within:border-[#2563EB] focus-within:bg-white
-                     focus-within:ring-4 focus-within:ring-[#2563EB]/10
-                     dark:border-[#2E3548] dark:bg-[#1B202E] dark:focus-within:border-[#3B82F6]
-                     dark:focus-within:bg-[#121621] dark:focus-within:ring-[#3B82F6]/15"
-            >
-              <Search
-                class="h-[18px] w-[18px] shrink-0 text-[#94A3B8] transition
-                       group-focus-within:text-[#2563EB] dark:text-[#64748B] dark:group-focus-within:text-[#3B82F6]"
-              />
-  
-              <input
-                v-model="searchQuery"
-                type="search"
-                placeholder="Search for products, brands and more…"
-                class="h-11 w-full bg-transparent px-3 text-sm font-medium text-[#0F172A] outline-none
-                       placeholder:font-normal placeholder:text-[#94A3B8]
-                       dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]"
-              />
-  
-              <button
-                v-if="searchQuery"
-                type="button"
-                aria-label="Clear search"
-                @click="searchQuery = ''"
-                class="mr-1 rounded-full p-1 text-[#94A3B8] transition hover:bg-[#E5E7EB] hover:text-[#475569]
-                       dark:text-[#64748B] dark:hover:bg-[#2E3548] dark:hover:text-[#94A3B8]"
+                @submit.prevent="searchProducts"
+                class="group flex max-w-2xl flex-1 items-center rounded-xl border border-[#E5E7EB] bg-[#F3F4F6] px-4
+                      transition focus-within:border-[#2563EB] focus-within:bg-white
+                      focus-within:ring-4 focus-within:ring-[#2563EB]/10
+                      dark:border-[#2E3548] dark:bg-[#1B202E] dark:focus-within:border-[#3B82F6]
+                      dark:focus-within:bg-[#121621] dark:focus-within:ring-[#3B82F6]/15"
               >
-                <X class="h-4 w-4" />
-              </button>
-  
-              <kbd
-                class="hidden items-center gap-1 rounded-md border border-[#E5E7EB] bg-white px-1.5 py-0.5
-                       text-[10px] font-medium text-[#94A3B8]
-                       dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#64748B] xl:flex"
-              >
-                <span>⌘</span><span>K</span>
-              </kbd>
-            </form>
+                <Search class="h-[18px] w-[18px] shrink-0 text-[#94A3B8] transition group-focus-within:text-[#2563EB] dark:text-[#64748B] dark:group-focus-within:text-[#3B82F6]" />
+
+                <input
+                  v-model="searchQuery"
+                  type="search"
+                  placeholder="Search for products, brands and more…"
+                  class="h-11 w-full bg-transparent px-3 text-sm font-medium text-[#0F172A] outline-none
+                        placeholder:font-normal placeholder:text-[#94A3B8]
+                        dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]"
+                  @keydown.enter.prevent="searchProducts"
+                />
+
+                <button
+                  v-if="searchQuery"
+                  type="button"
+                  aria-label="Clear search"
+                  @click="searchQuery = ''"
+                  class="mr-1 rounded-full p-1 text-[#94A3B8] transition hover:bg-[#E5E7EB] hover:text-[#475569]
+                        dark:text-[#64748B] dark:hover:bg-[#2E3548] dark:hover:text-[#94A3B8]"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+
+                <!-- Search submit button (hidden but keyboard-enter still submits) -->
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  class="sr-only"
+                >
+                  <Search class="h-4 w-4" />
+                </button>
+
+                <kbd class="hidden items-center gap-1 rounded-md border border-[#E5E7EB] bg-white px-1.5 py-0.5
+                            text-[10px] font-medium text-[#94A3B8]
+                            dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#64748B] xl:flex">
+                  <span>⌘</span><span>K</span>
+                </kbd>
+              </form>
   
             <!-- Actions -->
             <div class="flex items-center gap-2">
@@ -292,22 +297,28 @@
         <!-- Search -->
         <div class="px-4 pb-3">
           <form
-            @submit.prevent="searchProducts"
-            class="flex h-11 items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#F3F4F6] px-4
-                   transition focus-within:border-[#2563EB] focus-within:bg-white
-                   dark:border-[#2E3548] dark:bg-[#1B202E] dark:focus-within:border-[#3B82F6] dark:focus-within:bg-[#121621]"
-          >
-            <Search class="h-[18px] w-[18px] shrink-0 text-[#94A3B8] dark:text-[#64748B]" />
-            <input
-              v-model="searchQuery"
-              type="search"
-              placeholder="Search products…"
-              class="w-full bg-transparent text-sm text-[#0F172A] outline-none placeholder:text-[#94A3B8]
-                     dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]"
-            />
-            <button v-if="searchQuery" type="button" aria-label="Clear" @click="searchQuery = ''">
-              <X class="h-4 w-4 text-[#94A3B8] dark:text-[#64748B]" />
-            </button>
+              @submit.prevent="searchProducts"
+              class="flex h-11 items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#F3F4F6] px-4
+                    transition focus-within:border-[#2563EB] focus-within:bg-white
+                    dark:border-[#2E3548] dark:bg-[#1B202E] dark:focus-within:border-[#3B82F6] dark:focus-within:bg-[#121621]"
+            >
+              <Search class="h-[18px] w-[18px] shrink-0 text-[#94A3B8] dark:text-[#64748B]" />
+              <input
+                v-model="searchQuery"
+                type="search"
+                placeholder="Search products…"
+                class="w-full bg-transparent text-sm text-[#0F172A] outline-none placeholder:text-[#94A3B8]
+                      dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]"
+                @keydown.enter.prevent="searchProducts"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                aria-label="Clear"
+                @click="searchQuery = ''"
+              >
+                <X class="h-4 w-4 text-[#94A3B8] dark:text-[#64748B]" />
+              </button>
           </form>
         </div>
   
@@ -315,7 +326,7 @@
         <div class="overflow-x-auto border-t border-[#E5E7EB] scrollbar-hide dark:border-[#2E3548]">
           <div class="flex h-12 w-max items-center gap-1 px-3">
             <NuxtLink
-              to="/categories"
+              to="/category"
               class="shrink-0 rounded-lg px-3 py-1.5 text-sm font-bold text-[#0F172A] transition
                      hover:bg-[#F3F4F6] dark:text-[#EDF1F7] dark:hover:bg-[#1B202E]"
             >
@@ -350,7 +361,7 @@
               Categories
             </h3>
             <NuxtLink
-              to="/categories"
+              to="/category"
               class="text-xs font-semibold text-[#2563EB] transition hover:underline dark:text-[#3B82F6]"
             >
               View All
@@ -824,7 +835,13 @@ const payments = ['Visa', 'Mastercard', 'PayPal', 'Apple Pay']
   const searchProducts = () => {
     const q = searchQuery.value.trim()
     if (!q) return
-    navigateTo({ path: '/search', query: { q } })
+
+    navigateTo({
+      path: '/search',
+      query: { q }
+    })
+
+    // Close mobile drawer if open
     menuOpen.value = false
   }
   
