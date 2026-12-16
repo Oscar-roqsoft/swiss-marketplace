@@ -1,160 +1,4 @@
-<script setup>
-import { ref, computed } from 'vue'
-import {
-  Star, Heart, ShoppingCart, Truck, ShieldCheck, RotateCcw,
-  ChevronRight, Check, Share2, ThumbsUp
-} from 'lucide-vue-next'
 
-const product = ref({
-  id: 1,
-  name: 'Wireless Bluetooth Earbuds',
-  brand: 'SoundCore',
-  price: 42500,
-  oldPrice: 55000,
-  rating: 4.8,
-  reviews: 120,
-  stock: 14,
-  description: 'Premium wireless earbuds engineered for all-day comfort and studio-quality sound. Active noise cancellation silences the world around you, while a 30-hour battery keeps your music going — whether you\'re commuting, working, or working out.',
-  highlights: [
-    'Active noise cancellation with transparency mode',
-    '30-hour battery life with charging case',
-    'IPX5 water resistance for workouts and rain',
-    'Bluetooth 5.3 with multipoint pairing',
-    'Touch controls + built-in voice assistant'
-  ],
-  specs: [
-    { label: 'Driver size',      value: '11mm dynamic' },
-    { label: 'Battery life',     value: '8h + 22h case' },
-    { label: 'Charging',         value: 'USB-C + Wireless' },
-    { label: 'Bluetooth',        value: '5.3' },
-    { label: 'Water resistance', value: 'IPX5' },
-    { label: 'Weight',           value: '4.8g per earbud' },
-    { label: 'Codecs',           value: 'SBC, AAC, LDAC' },
-    { label: 'Microphone',       value: '4-mic array + ENC' }
-  ],
-  images: [
-    '/images/products/earbuds-1.jpg',
-    '/images/products/earbuds-2.jpg',
-    '/images/products/earbuds-3.jpg',
-    '/images/products/earbuds-4.jpg'
-  ],
-  colors: [
-    { value: 'black', label: 'Midnight Black', color: '#0F172A' },
-    { value: 'white', label: 'Pearl White',    color: '#F8FAFC' },
-    { value: 'blue',  label: 'Navy Blue',      color: '#1E3A8A' }
-  ],
-  sizes: []
-})
-
-const cart = useCartStore()
-
-const addToCart = () => {
-  cart.add({
-    id: product.value.id,
-    name: product.value.name,
-    price: product.value.price,
-    image: product.value.images[0],
-    color: selectedColor.value,
-    size: selectedSize.value
-  }, quantity.value)
-}
-
-const expanded = reactive({})
-const helpful = reactive({})
-
-const toggleHelpful = (review) => {
-  helpful[review.id] = !helpful[review.id]
-}
-
-const reportReview = (id) => {
-  if (confirm('Report this review as inappropriate?')) {
-    console.log('reported', id)
-  }
-}
-
-const reviews = ref([
-  {
-    id: 1,
-    name: 'Sarah Mitchell',
-    initials: 'SM',
-    color: '#3B82F6',
-    date: '2 weeks ago',
-    rating: 5,
-    verified: true,
-    title: 'Best earbuds I\'ve owned',
-    body: 'The noise cancellation is genuinely impressive — I use these on my daily commute and can\'t hear the train at all. Battery life is as advertised, and the case is small enough to fit in my pocket. Would buy again.',
-    helpful: 24
-  },
-  {
-    id: 2,
-    name: 'James Okafor',
-    initials: 'JO',
-    color: '#10B981',
-    date: '1 month ago',
-    rating: 4,
-    verified: true,
-    title: 'Great sound, slightly tight fit',
-    body: 'Audio quality is excellent for the price — rich bass, clear highs. The default ear tips were a bit small for me so I switched to the larger ones in the box, now they fit perfectly. Wish the case had wireless charging at this price point.',
-    helpful: 12
-  },
-  {
-    id: 3,
-    name: 'Amina Bello',
-    initials: 'AB',
-    color: '#F59E0B',
-    date: '1 month ago',
-    rating: 5,
-    verified: true,
-    title: 'Perfect for workouts',
-    body: 'Sweat-proof, secure fit, and they don\'t move even during intense runs. The touch controls are responsive. Paired instantly with both my phone and laptop. Highly recommend for anyone who exercises with earbuds.',
-    helpful: 8
-  },
-  {
-    id: 4,
-    name: 'David Chen',
-    initials: 'DC',
-    color: '#8B5CF6',
-    date: '2 months ago',
-    rating: 4,
-    verified: false,
-    title: 'Solid but not perfect',
-    body: 'Overall very good earbuds. Sound is balanced, ANC works well in most environments. Only issue is the touch controls can be a bit finicky when adjusting them in your ear. Otherwise great value.',
-    helpful: 5
-  }
-])
-
-const quantity = ref(1)
-const selectedColor = ref('black')
-const selectedSize = ref(null)
-const activeTab = ref('description')
-const isWishlisted = ref(false)
-
-const discount = computed(() =>
-  product.value.oldPrice ? discountPct(product.value.price, product.value.oldPrice) : 0
-)
-const totalPrice = computed(() => product.value.price * quantity.value)
-const inStock = computed(() => product.value.stock > 0)
-
-const buyNow = () => { addToCart(); navigateTo('/checkout') }
-const toggleWishlist = () => { isWishlisted.value = !isWishlisted.value }
-
-const tabs = [
-  { id: 'description', label: 'Description' },
-  { id: 'specs',       label: 'Specifications' },
-  { id: 'reviews',     label: 'Reviews', count: 120 }
-]
-
-const relatedProducts = ref([
-  { id: 2, name: 'Smart Watch Series 8',  price: 65000,  oldPrice: 80000,  rating: 4.7, reviews: 89,  image: '/images/products/watch.jpg',    badge: 'Popular' },
-  { id: 3, name: 'Laptop Backpack',       price: 35000,  oldPrice: 45000,  rating: 4.6, reviews: 64,  image: '/images/products/backpack.jpg', badge: '' },
-  { id: 4, name: 'Premium Running Shoes', price: 48000,  oldPrice: 60000,  rating: 4.9, reviews: 156, image: '/images/products/shoes.jpg',    badge: 'Hot' },
-  { id: 5, name: 'Digital Camera',        price: 185000, oldPrice: 220000, rating: 4.8, reviews: 45,  image: '/images/products/camera.jpg',   badge: '' }
-])
-
-const onAddToCart = (p) => console.log('related add', p.id)
-const onToggleWishlist = (p) => console.log('related wishlist', p.id)
-const isRelatedWishlisted = () => false
-</script>
 
 <template>
   <div class="min-h-[calc(100vh-128px)] bg-[#F7F8FA] px-4 py-8 sm:px-6 lg:px-10 lg:py-10 dark:bg-[#080B14]">
@@ -635,3 +479,161 @@ const isRelatedWishlisted = () => false
     </div>
   </div>
 </template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import {
+  Star, Heart, ShoppingCart, Truck, ShieldCheck, RotateCcw,
+  ChevronRight, Check, Share2, ThumbsUp
+} from 'lucide-vue-next'
+
+const product = ref({
+  id: 1,
+  name: 'Wireless Bluetooth Earbuds',
+  brand: 'SoundCore',
+  price: 42500,
+  oldPrice: 55000,
+  rating: 4.8,
+  reviews: 120,
+  stock: 14,
+  description: 'Premium wireless earbuds engineered for all-day comfort and studio-quality sound. Active noise cancellation silences the world around you, while a 30-hour battery keeps your music going — whether you\'re commuting, working, or working out.',
+  highlights: [
+    'Active noise cancellation with transparency mode',
+    '30-hour battery life with charging case',
+    'IPX5 water resistance for workouts and rain',
+    'Bluetooth 5.3 with multipoint pairing',
+    'Touch controls + built-in voice assistant'
+  ],
+  specs: [
+    { label: 'Driver size',      value: '11mm dynamic' },
+    { label: 'Battery life',     value: '8h + 22h case' },
+    { label: 'Charging',         value: 'USB-C + Wireless' },
+    { label: 'Bluetooth',        value: '5.3' },
+    { label: 'Water resistance', value: 'IPX5' },
+    { label: 'Weight',           value: '4.8g per earbud' },
+    { label: 'Codecs',           value: 'SBC, AAC, LDAC' },
+    { label: 'Microphone',       value: '4-mic array + ENC' }
+  ],
+  images: [
+    '/images/products/earbuds.jpg',
+    '/images/products/earbuds.jpg',
+    '/images/products/earbuds.jpg',
+    '/images/products/earbuds-4.jpg'
+  ],
+  colors: [
+    { value: 'black', label: 'Midnight Black', color: '#0F172A' },
+    { value: 'white', label: 'Pearl White',    color: '#F8FAFC' },
+    { value: 'blue',  label: 'Navy Blue',      color: '#1E3A8A' }
+  ],
+  sizes: []
+})
+
+const cart = useCartStore()
+
+const addToCart = () => {
+  cart.add({
+    id: product.value.id,
+    name: product.value.name,
+    price: product.value.price,
+    image: product.value.images[0],
+    color: selectedColor.value,
+    size: selectedSize.value
+  }, quantity.value)
+}
+
+const expanded = reactive({})
+const helpful = reactive({})
+
+const toggleHelpful = (review) => {
+  helpful[review.id] = !helpful[review.id]
+}
+
+const reportReview = (id) => {
+  if (confirm('Report this review as inappropriate?')) {
+    console.log('reported', id)
+  }
+}
+
+const reviews = ref([
+  {
+    id: 1,
+    name: 'Sarah Mitchell',
+    initials: 'SM',
+    color: '#3B82F6',
+    date: '2 weeks ago',
+    rating: 5,
+    verified: true,
+    title: 'Best earbuds I\'ve owned',
+    body: 'The noise cancellation is genuinely impressive — I use these on my daily commute and can\'t hear the train at all. Battery life is as advertised, and the case is small enough to fit in my pocket. Would buy again.',
+    helpful: 24
+  },
+  {
+    id: 2,
+    name: 'James Okafor',
+    initials: 'JO',
+    color: '#10B981',
+    date: '1 month ago',
+    rating: 4,
+    verified: true,
+    title: 'Great sound, slightly tight fit',
+    body: 'Audio quality is excellent for the price — rich bass, clear highs. The default ear tips were a bit small for me so I switched to the larger ones in the box, now they fit perfectly. Wish the case had wireless charging at this price point.',
+    helpful: 12
+  },
+  {
+    id: 3,
+    name: 'Amina Bello',
+    initials: 'AB',
+    color: '#F59E0B',
+    date: '1 month ago',
+    rating: 5,
+    verified: true,
+    title: 'Perfect for workouts',
+    body: 'Sweat-proof, secure fit, and they don\'t move even during intense runs. The touch controls are responsive. Paired instantly with both my phone and laptop. Highly recommend for anyone who exercises with earbuds.',
+    helpful: 8
+  },
+  {
+    id: 4,
+    name: 'David Chen',
+    initials: 'DC',
+    color: '#8B5CF6',
+    date: '2 months ago',
+    rating: 4,
+    verified: false,
+    title: 'Solid but not perfect',
+    body: 'Overall very good earbuds. Sound is balanced, ANC works well in most environments. Only issue is the touch controls can be a bit finicky when adjusting them in your ear. Otherwise great value.',
+    helpful: 5
+  }
+])
+
+const quantity = ref(1)
+const selectedColor = ref('black')
+const selectedSize = ref(null)
+const activeTab = ref('description')
+const isWishlisted = ref(false)
+
+const discount = computed(() =>
+  product.value.oldPrice ? discountPct(product.value.price, product.value.oldPrice) : 0
+)
+const totalPrice = computed(() => product.value.price * quantity.value)
+const inStock = computed(() => product.value.stock > 0)
+
+const buyNow = () => { addToCart(); navigateTo('/checkout') }
+const toggleWishlist = () => { isWishlisted.value = !isWishlisted.value }
+
+const tabs = [
+  { id: 'description', label: 'Description' },
+  { id: 'specs',       label: 'Specifications' },
+  { id: 'reviews',     label: 'Reviews', count: 120 }
+]
+
+const relatedProducts = ref([
+  { id: 2, name: 'Smart Watch Series 8',  price: 65000,  oldPrice: 80000,  rating: 4.7, reviews: 89,  image: '/images/products/watch.jpg',    badge: 'Popular' },
+  { id: 3, name: 'Laptop Backpack',       price: 35000,  oldPrice: 45000,  rating: 4.6, reviews: 64,  image: '/images/products/backpack.jpg', badge: '' },
+  { id: 4, name: 'Premium Running Shoes', price: 48000,  oldPrice: 60000,  rating: 4.9, reviews: 156, image: '/images/products/shoes.jpg',    badge: 'Hot' },
+  { id: 5, name: 'Digital Camera',        price: 185000, oldPrice: 220000, rating: 4.8, reviews: 45,  image: '/images/products/camera.jpg',   badge: '' }
+])
+
+const onAddToCart = (p) => console.log('related add', p.id)
+const onToggleWishlist = (p) => console.log('related wishlist', p.id)
+const isRelatedWishlisted = () => false
+</script>

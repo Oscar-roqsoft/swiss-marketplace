@@ -642,9 +642,9 @@
   const mainLinks = [
     { name: 'Home',         to: '/' },
     { name: 'Shop',         to: '/shop' },
-    { name: 'Deals',        to: '/deals' },
-    { name: 'New Arrivals', to: '/new-arrivals' },
-    { name: 'Best Sellers', to: '/best-sellers' },
+    // { name: 'Deals',        to: '/deals' },
+    // { name: 'New Arrivals', to: '/new-arrivals' },
+    // { name: 'Best Sellers', to: '/best-sellers' },
     { name: 'Track Order',  to: '/track-order' },
     { name: 'Contact Us',   to: '/contact' }
   ]
@@ -674,7 +674,7 @@ const footerLinks = [
     links: [
       { name: 'All Products',  to: '/shop' },
       { name: 'Categories',    to: '/categories' },
-      { name: 'Deals',         to: '/deals' },
+      // { name: 'Deals',         to: '/deals' },
       { name: 'New Arrivals',  to: '/new-arrivals' },
       { name: 'Best Sellers',  to: '/best-sellers' }
     ]
@@ -686,7 +686,7 @@ const footerLinks = [
       { name: 'Track Order',      to: '/track-order' },
       { name: 'Shipping & Returns', to: '/shipping' },
       { name: 'FAQ',              to: '/faq' },
-      { name: 'Size Guide',       to: '/size-guide' }
+      // { name: 'Size Guide',       to: '/size-guide' }
     ]
   },
   {
@@ -695,7 +695,7 @@ const footerLinks = [
       { name: 'About Us',     to: '/about' },
       { name: 'Careers',      to: '/careers' },
       { name: 'Sell on e.mox', to: '/sell' },
-      { name: 'Blog',         to: '/blog' }
+      // { name: 'Blog',         to: '/blog' }
     ]
   }
 ]
@@ -704,7 +704,7 @@ const legalLinks = [
   { name: 'Privacy Policy',  to: '/privacy' },
   { name: 'Terms of Service', to: '/terms' },
   { name: 'Cookie Policy',   to: '/cookies' },
-  { name: 'Impressum',       to: '/impressum' }
+  // { name: 'Impressum',       to: '/impressum' }
 ]
 
 // Payment method labels — swap for your real ones (Twint, PostFinance, Stripe...)
