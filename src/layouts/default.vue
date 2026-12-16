@@ -66,27 +66,101 @@
   
               <UiThemeToggle />
   
+              <!-- Account: logged out -->
               <NuxtLink
-                to="/account"
+                v-if="!auth.isAuthenticated"
+                to="/login"
                 class="group flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[#475569] transition
-                       hover:bg-[#2563EB]/10 hover:text-[#2563EB]
-                       dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
+                      hover:bg-[#2563EB]/10 hover:text-[#2563EB]
+                      dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
                 active-class="!text-[#2563EB] dark:!text-[#60A5FA]"
               >
                 <UserRound class="h-5 w-5 transition group-hover:-translate-y-0.5" />
-                <span class="text-[11px] font-medium">Account</span>
+                <span class="text-[11px] font-medium">Sign in</span>
               </NuxtLink>
+
+              <!-- Account: logged in — dropdown -->
+              <div v-else class="relative">
+                <button
+                  @click="accountMenu = !accountMenu"
+                  class="group flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[#2563EB] transition hover:bg-[#2563EB]/10 dark:text-[#60A5FA] dark:hover:bg-[#3B82F6]/15"
+                >
+                  <div class="flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB] text-[11px] font-bold text-white dark:bg-[#3B82F6]">
+                    {{ auth.user?.name?.charAt(0).toUpperCase() || 'U' }}
+                  </div>
+                  <span class="text-[11px] font-medium">{{ auth.user?.name?.split(' ')[0] || 'Account' }}</span>
+                </button>
+
+                <!-- Dropdown -->
+                <Transition
+                  enter-active-class="transition duration-150 ease-out"
+                  enter-from-class="scale-95 opacity-0 -translate-y-1"
+                  leave-active-class="transition duration-100 ease-in"
+                  leave-to-class="scale-95 opacity-0"
+                >
+                  <div
+                    v-if="accountMenu"
+                    class="absolute right-0 z-30 mt-2 w-56 origin-top-right rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-xl dark:border-[#2E3548] dark:bg-[#121621]"
+                  >
+                    <div class="border-b border-[#F3F4F6] px-3 pb-3 pt-2 dark:border-[#1B202E]">
+                      <p class="truncate text-[13px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                        {{ auth.user?.name }}
+                      </p>
+                      <p class="truncate text-[11px] text-[#94A3B8] dark:text-[#64748B]">
+                        {{ auth.user?.email }}
+                      </p>
+                    </div>
+
+                    <NuxtLink
+                      to="/account"
+                      @click="accountMenu = false"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
+                    >
+                      <UserRound class="h-4 w-4" />
+                      My account
+                    </NuxtLink>
+
+                    <NuxtLink
+                      to="/account/orders"
+                      @click="accountMenu = false"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
+                    >
+                      <Package class="h-4 w-4" />
+                      My orders
+                    </NuxtLink>
+
+                    <div class="my-1 h-px bg-[#F3F4F6] dark:bg-[#1B202E]" />
+
+                    <button
+                      type="button"
+                      @click="handleLogout"
+                      class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#EF4444] transition hover:bg-[#EF4444]/5 dark:text-[#F87171] dark:hover:bg-[#F87171]/10"
+                    >
+                      <LogOut class="h-4 w-4" />
+                      Sign out
+                    </button>
+                  </div>
+                </Transition>
+              </div>
   
               <NuxtLink
-                to="/wishlist"
-                class="group flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[#475569] transition
-                       hover:bg-[#2563EB]/10 hover:text-[#2563EB]
-                       dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
-                active-class="!text-[#2563EB] dark:!text-[#60A5FA]"
-              >
-                <Heart class="h-5 w-5 transition group-hover:-translate-y-0.5" />
-                <span class="text-[11px] font-medium">Wishlist</span>
-              </NuxtLink>
+                  to="/wishlist"
+                  class="group relative flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[#475569] transition
+                        hover:bg-[#2563EB]/10 hover:text-[#2563EB]
+                        dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
+                  active-class="!text-[#2563EB] dark:!text-[#60A5FA]"
+                >
+                  <Heart class="h-5 w-5 transition group-hover:-translate-y-0.5" />
+                  <span
+                    v-if="wishlist.count > 0"
+                    class="absolute -right-0 -top-0 flex h-[18px] min-w-[18px] items-center justify-center
+                          rounded-full bg-[#EF4444] px-1 text-[10px] font-bold tabular-nums text-white
+                          ring-2 ring-white dark:bg-[#F87171] dark:ring-[#121621]"
+                  >
+                    {{ wishlist.count > 99 ? '99+' : wishlist.count }}
+                  </span>
+                  <span class="text-[11px] font-medium">Wishlist</span>
+                </NuxtLink>
   
               <button
                     type="button"
@@ -159,13 +233,30 @@
   
             <UiThemeToggle />
   
-            <NuxtLink
+            <!-- <NuxtLink
               to="/account"
               aria-label="Account"
               class="rounded-lg p-2 text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A]
                      active:scale-95 dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
             >
               <UserRound class="h-[22px] w-[22px]" />
+            </NuxtLink> -->
+
+            <NuxtLink
+              to="/wishlist"
+              aria-label="Wishlist"
+              class="relative rounded-lg p-2 text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A]
+                    active:scale-95 dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
+            >
+              <Heart class="h-[22px] w-[22px]" />
+              <span
+                v-if="wishlist.count > 0"
+                class="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full
+                      bg-[#EF4444] px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-white
+                      dark:bg-[#F87171] dark:ring-[#121621]"
+              >
+                {{ wishlist.count > 99 ? '99+' : wishlist.count }}
+              </span>
             </NuxtLink>
   
             <button
@@ -184,7 +275,7 @@
                 >
                     {{ cart.count > 99 ? '99+' : cart.count }}
                 </span>
-                </button>
+            </button>
   
             <button
               @click="menuOpen = true"
@@ -615,9 +706,12 @@
   import {
     Search, UserRound, ShoppingCart, Heart, Menu, X, ChevronRight,
     Headphones, BookOpen, Laptop, Shirt, House, Sparkles, Dumbbell,
-    Baby, Car, Gamepad2, Stethoscope, Package, ClipboardList
+    Baby, Car, Gamepad2, Stethoscope, Package, ClipboardList,LogOut
   } from 'lucide-vue-next'
   import { useCartStore } from '@/stores/cart'
+  import { useWishlistStore } from '@/stores/wishlist'
+  import { useRouter } from 'vue-router'
+  import { useAuthStore } from '@/stores/auth'
   
   const route = useRoute()
   const menuOpen = ref(false)
@@ -625,6 +719,23 @@
   const cart = useCartStore()
   // TODO: replace with your Pinia cart store
   const cartCount = ref(3)
+  const wishlist = useWishlistStore()
+  const auth = useAuthStore()
+const accountMenu = ref(false)
+const router = useRouter()
+const handleLogout = () => {
+  auth.logout()
+  accountMenu.value = false
+  navigateTo('/')
+}
+
+// Close on outside click
+const handleAccountOutside = (e) => {
+  const menu = document.getElementById('account-menu')
+  if (menu && !menu.contains(e.target)) accountMenu.value = false
+}
+onMounted(() => document.addEventListener('click', handleAccountOutside))
+onBeforeUnmount(() => document.removeEventListener('click', handleAccountOutside))
   
   const categories = [
     { name: 'Electronics',            icon: Laptop,     slug: 'electronics' },

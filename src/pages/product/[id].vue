@@ -91,14 +91,14 @@
               type="button"
               :disabled="!inStock"
               @click="addToCart"
-              class="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#2563EB]
-                     px-5 text-sm font-semibold text-white
+              class="inline-flex h-10 flex-1 items-center justify-center  gap-2 rounded-lg bg-[#2563EB]
+                     px-2 text-sm ont-semibold text-white
                      transition hover:bg-[#1D4ED8] active:scale-[0.98]
                      disabled:cursor-not-allowed disabled:opacity-50
                      dark:bg-[#3B82F6] dark:hover:bg-[#60A5FA]"
             >
               <ShoppingCart class="h-4 w-4" />
-              Add to cart
+              Add
             </button>
 
             <!-- Wishlist -->
@@ -541,6 +541,8 @@ const addToCart = () => {
   }, quantity.value)
 }
 
+
+
 const expanded = reactive({})
 const helpful = reactive({})
 
@@ -609,7 +611,6 @@ const quantity = ref(1)
 const selectedColor = ref('black')
 const selectedSize = ref(null)
 const activeTab = ref('description')
-const isWishlisted = ref(false)
 
 const discount = computed(() =>
   product.value.oldPrice ? discountPct(product.value.price, product.value.oldPrice) : 0
@@ -618,7 +619,22 @@ const totalPrice = computed(() => product.value.price * quantity.value)
 const inStock = computed(() => product.value.stock > 0)
 
 const buyNow = () => { addToCart(); navigateTo('/checkout') }
-const toggleWishlist = () => { isWishlisted.value = !isWishlisted.value }
+const wishlist = useWishlistStore()
+
+const isWishlisted = computed(() => wishlist.has(product.value.id))
+
+const toggleWishlist = () => {
+  wishlist.toggle({
+    id:       product.value.id,
+    name:     product.value.name,
+    price:    product.value.price,
+    oldPrice: product.value.oldPrice,
+    rating:   product.value.rating,
+    reviews:  product.value.reviews,
+    image:    product.value.images[0],
+    badge:    product.value.badge
+  })
+}
 
 const tabs = [
   { id: 'description', label: 'Description' },

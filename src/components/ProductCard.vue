@@ -143,49 +143,60 @@
       <!-- ===== WISHLIST ===== -->
       <button
         type="button"
-        :aria-label="`Add ${product.name} to wishlist`"
+        :aria-label="wishlist.has(product.id) ? 'Remove from wishlist' : 'Add to wishlist'"
         class="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center
-               rounded-full bg-white/95 text-[#475569] shadow-sm backdrop-blur-sm transition
-               hover:scale-110 hover:text-[#EF4444]
-               dark:bg-[#121621]/90 dark:text-[#94A3B8] dark:hover:text-[#F87171]"
-        @click.stop="onAddToCart"
+              rounded-full bg-white/95 text-[#475569] shadow-sm backdrop-blur-sm transition
+              hover:scale-110 hover:text-[#EF4444]
+              dark:bg-[#121621]/90 dark:text-[#94A3B8] dark:hover:text-[#F87171]"
+        @click.stop="onToggleWishlist"
       >
         <Heart
           class="h-3.5 w-3.5"
-          :class="isWishlisted ? 'fill-current text-[#EF4444] dark:text-[#F87171]' : ''"
+          :class="wishlist.has(product.id) ? 'fill-current text-[#EF4444] dark:text-[#F87171]' : ''"
         />
       </button>
     </article>
   </template>
   
-<script setup>
-import { computed } from 'vue'
-import { Star, ShoppingCart, Heart } from 'lucide-vue-next'
-
-const props = defineProps({
-  product:      { type: Object, required: true },
-  isWishlisted: { type: Boolean, default: false },
-  layout:       { type: String, default: 'grid' }
-})
-
-const emit = defineEmits(['toggle-wishlist'])
-
-const cart = useCartStore()
-
-const onAddToCart = () => {
-  cart.add({
-    id: props.product.id,
-    name: props.product.name,
-    price: props.product.price,
-    image: props.product.image
+  <script setup>
+  import { computed } from 'vue'
+  import { Star, ShoppingCart, Heart } from 'lucide-vue-next'
+  
+  const props = defineProps({
+    product:      { type: Object, required: true },
+    isWishlisted: { type: Boolean, default: false },
+    layout:       { type: String, default: 'grid' }
   })
-}
-
-const isList = computed(() => props.layout === 'list')
-
-const discount = computed(() =>
-  props.product.oldPrice
-    ? discountPct(props.product.price, props.product.oldPrice)
-    : 0
-)
-</script>
+  
+  const cart = useCartStore()
+  const wishlist = useWishlistStore()
+  
+  const onAddToCart = () => {
+    cart.add({
+      id:    props.product.id,
+      name:  props.product.name,
+      price: props.product.price,
+      image: props.product.image
+    })
+  }
+  
+  const onToggleWishlist = () => {
+    wishlist.toggle({
+      id:       props.product.id,
+      name:     props.product.name,
+      price:    props.product.price,
+      oldPrice: props.product.oldPrice,
+      rating:   props.product.rating,
+      reviews:  props.product.reviews,
+      image:    props.product.image,
+      badge:    props.product.badge
+    })
+  }
+  
+  const isList = computed(() => props.layout === 'list')
+  const discount = computed(() =>
+    props.product.oldPrice
+      ? discountPct(props.product.price, props.product.oldPrice)
+      : 0
+  )
+  </script>
