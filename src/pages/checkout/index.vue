@@ -4,6 +4,48 @@ import { Check, Package, Truck, Home, Mail } from 'lucide-vue-next'
 const route = useRoute()
 const orderId = computed(() => route.query.id || 'EMX-000000')
 const email = computed(() => route.query.email || 'your email')
+const ordersStore = useOrdersStore()
+
+const placeOrder = async () => {
+  isPlacing.value = true
+  try {
+    // Simulate network
+    await new Promise(resolve => setTimeout(resolve, 1500))
+
+    const orderId = 'EMX-' + Math.floor(100000 + Math.random() * 900000)
+
+    ordersStore.add({
+      id: orderId,
+      date: new Date().toISOString(),
+      status: 'processing',
+      items: cart.items.map(i => ({ ...i })),
+      subtotal: cart.subtotal,
+      shipping: shippingCost.value,
+      tax: tax.value,
+      total: total.value,
+      address: {
+        firstName: shipping.firstName,
+        lastName: shipping.lastName,
+        address: shipping.address,
+        city: shipping.city,
+        state: shipping.state,
+        postalCode: shipping.postalCode,
+        country: shipping.country,
+        phone: shipping.phone
+      },
+      paymentMethod:
+        payment.method === 'card' ? 'Credit / Debit card'
+        : payment.method === 'transfer' ? 'Bank transfer'
+        : 'PayPal'
+    })
+
+    cart.clear()
+    await navigateTo({ path: '/order-success', query: { id: orderId } })
+  } catch (e) {
+    console.error(e)
+    isPlacing.value = false
+  }
+}
 </script>
 
 <template>
