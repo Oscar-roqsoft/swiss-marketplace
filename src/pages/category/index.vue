@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { ChevronRight, Search, ArrowRight, Package } from 'lucide-vue-next'
+import { CATEGORIES } from '@/composables/utils/categories'
 
 // ===== Mock product catalog (shared source of truth) =====
 const allProducts = ref([
@@ -17,6 +18,7 @@ const allProducts = ref([
   { id: 11, name: 'Skincare Gift Set',          price: 32000,  oldPrice: 42000,  rating: 4.8, reviews: 92,  category: 'beauty',      image: '/images/products/skincare.jpg', badge: 'New' },
   { id: 12, name: 'Board Game: Strategy',       price: 25000,  oldPrice: 32000,  rating: 4.7, reviews: 63,  category: 'toys',        image: '/images/products/boardgame.jpg', badge: '' }
 ])
+
 
 // ===== Category counts =====
 const categoriesWithCounts = computed(() => {
