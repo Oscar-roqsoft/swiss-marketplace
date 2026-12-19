@@ -138,7 +138,7 @@ const categories = [
   { name: 'Fashion',       icon: Shirt,    image: '/fashion.png' },
 //   { name: 'Home & Living', icon: House,    image: '/home.jpg' },
 //   { name: 'Beauty',        icon: Sparkles, image: '/beauty.jpg' },
-//   { name: 'Sports',        icon: Dumbbell, image: '/sports.jpg' },
+  { name: 'Sports',        icon: Dumbbell, image: '/sports-outdoors.jpg' },
 //   { name: 'Toys & Games',  icon: Gamepad2, image: '/toys.jpg' },
 //   { name: 'Automotive',    icon: Car,      image: '/automotive.jpg' },
 //   { name: 'Books',         icon: BookOpen, image: '/books.jpg' }

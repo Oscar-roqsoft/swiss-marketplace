@@ -812,7 +812,7 @@ const footerLinks = [
     title: 'Shop',
     links: [
       { name: 'All Products',  to: '/shop' },
-      { name: 'Categories',    to: '/categories' },
+      { name: 'Categories',    to: '/category' },
       { name: 'Deals',         to: '/deals' },
       { name: 'New Arrivals',  to: '/new-arrivals' },
       { name: 'Best Sellers',  to: '/best-sellers' }

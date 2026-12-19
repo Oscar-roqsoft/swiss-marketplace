@@ -3,8 +3,13 @@ import { ref, computed, reactive, watch } from 'vue'
 import {
   ChevronLeft, ChevronRight, Lock, CreditCard, Truck, Check,
   MapPin, ShieldCheck, Package, Home, Briefcase, Building2,
-  Tag, X, AlertCircle, Wallet, Percent
+  Tag, X, AlertCircle, Wallet, Percent, Sparkles
 } from 'lucide-vue-next'
+import { useWalletStore } from '@/stores/wallet'
+import { useCartStore } from '@/stores/cart'
+import { useOrdersStore } from '@/stores/orders'
+import { useAddressesStore } from '@/stores/addresses'
+import { useAuthStore } from '@/stores/auth'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -12,6 +17,8 @@ const route = useRoute()
 const cart = useCartStore()
 const ordersStore = useOrdersStore()
 const addressesStore = useAddressesStore()
+const wallet = useWalletStore()
+const auth = useAuthStore()
 
 // Redirect if cart is empty
 if (import.meta.client && cart.isEmpty) {
@@ -21,9 +28,9 @@ if (import.meta.client && cart.isEmpty) {
 // ===== Steps =====
 const step = ref(1)
 const steps = [
-  { id: 1, label: 'Shipping',  icon: MapPin },
-  { id: 2, label: 'Payment',   icon: CreditCard },
-  { id: 3, label: 'Review',    icon: Check }
+  { id: 1, label: 'Shipping', icon: MapPin },
+  { id: 2, label: 'Payment',  icon: CreditCard },
+  { id: 3, label: 'Review',   icon: Check }
 ]
 
 // ===== Shipping =====
@@ -94,18 +101,12 @@ const formatExpiry = (e) => {
   payment.expiry = v
 }
 
-const paymentMethods = [
-  { id: 'card',     label: 'Credit / Debit card', icon: CreditCard, desc: 'Visa, Mastercard, Verve' },
-  { id: 'transfer', label: 'Bank transfer',        icon: Wallet,     desc: 'Direct bank payment' },
-  { id: 'paypal',   label: 'PayPal',               icon: ShieldCheck, desc: 'Pay with your PayPal account' }
-]
-
 // ===== Coupon =====
 const couponCode = ref('')
-const appliedCoupon = ref({ code: '', discount: 0 } | null)
+const appliedCoupon = ref(null)
 const couponError = ref('')
 
-const COUPONS= {
+const COUPONS = {
   'SAVE10': 10,
   'WELCOME': 15,
   'EMOX20': 20
@@ -132,7 +133,7 @@ const removeCoupon = () => {
   appliedCoupon.value = null
 }
 
-// ===== Order totals =====
+// ===== Order totals (computed BEFORE payment methods so wallet can check affordability) =====
 const subtotal = computed(() => cart.subtotal)
 const discount = computed(() =>
   appliedCoupon.value ? Math.round(subtotal.value * appliedCoupon.value.discount / 100) : 0
@@ -141,6 +142,45 @@ const discountedSubtotal = computed(() => subtotal.value - discount.value)
 const shippingCost = computed(() => discountedSubtotal.value >= 50000 ? 0 : 2500)
 const tax = computed(() => Math.round(discountedSubtotal.value * 0.075))
 const total = computed(() => discountedSubtotal.value + shippingCost.value + tax.value)
+
+// ===== Wallet affordability =====
+const canPayWithWallet = computed(() => wallet.balance >= total.value)
+const walletCoversPart = computed(() => wallet.balance > 0 && wallet.balance < total.value)
+const remainingAfterWallet = computed(() => Math.max(0, total.value - wallet.balance))
+
+// ===== Payment methods — REACTIVE so wallet option appears/disappears =====
+const paymentMethods = computed(() => {
+  const list = []
+
+  // Wallet first (only if balance covers total)
+  if (canPayWithWallet.value) {
+    list.push({
+      id: 'wallet',
+      label: 'Wallet balance',
+      icon: Wallet,
+      desc: `${formatPrice(wallet.balance)} available`,
+      highlight: true
+    })
+  }
+
+  // Standard methods
+  list.push(
+    { id: 'card',     label: 'Credit / Debit card', icon: CreditCard,  desc: 'Visa, Mastercard, Verve' },
+    { id: 'transfer', label: 'Bank transfer',        icon: Building2,   desc: 'Direct bank payment' },
+    { id: 'paypal',   label: 'PayPal',               icon: ShieldCheck, desc: 'Pay with your PayPal account' }
+  )
+
+  return list
+})
+
+// Auto-select wallet if it's the only one that makes sense
+watch(canPayWithWallet, (can) => {
+  if (can && payment.method !== 'wallet') {
+    payment.method = 'wallet'
+  } else if (!can && payment.method === 'wallet') {
+    payment.method = 'card'
+  }
+}, { immediate: true })
 
 // ===== Step navigation =====
 const goToStep = (n) => {
@@ -165,6 +205,16 @@ const placeOrder = async () => {
     await new Promise(r => setTimeout(r, 1500))
 
     const orderId = 'EMX-' + Math.floor(100000 + Math.random() * 900000)
+
+    // ===== If paying with wallet, deduct =====
+    if (payment.method === 'wallet') {
+      const ok = wallet.payForOrder(total.value, orderId)
+      if (!ok) {
+        paymentErrors.cardNumber = 'Wallet payment failed — insufficient balance'
+        isPlacing.value = false
+        return
+      }
+    }
 
     // Save address if requested
     if (shipping.saveAddress) {
@@ -201,7 +251,7 @@ const placeOrder = async () => {
         country: shipping.country,
         phone: shipping.phone
       },
-      paymentMethod: paymentMethods.find(m => m.id === payment.method)?.label || 'Card'
+      paymentMethod: paymentMethods.value.find(m => m.id === payment.method)?.label || 'Card'
     })
 
     cart.clear()
@@ -216,7 +266,6 @@ const placeOrder = async () => {
 }
 
 // ===== Pre-fill from user =====
-const auth = useAuthStore()
 watch(auth.user, (user) => {
   if (user && !shipping.email) {
     shipping.email = user.email || ''
@@ -545,17 +594,68 @@ if (addressesStore.defaultAddress) {
               </p>
             </div>
 
+            <!-- ===== Wallet balance banner (if user has balance but can't cover) ===== -->
+            <div
+              v-if="walletCoversPart"
+              class="mb-4 rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] p-4 dark:border-[#1E3A8A]/50 dark:bg-[#1E3A8A]/20"
+            >
+              <div class="flex items-start gap-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white dark:bg-[#3B82F6]">
+                  <Wallet class="h-4 w-4" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                    You have {{ formatPrice(wallet.balance) }} in your wallet
+                  </p>
+                  <p class="mt-0.5 text-[12px] leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+                    This isn't enough to cover the full amount ({{ formatPrice(total) }}). Choose another payment method, or
+                    <NuxtLink to="/account/wallet" class="font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]">
+                      add more to your wallet
+                    </NuxtLink>.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- ===== Wallet covers everything — highlight ===== -->
+            <div
+              v-if="canPayWithWallet"
+              class="mb-4 rounded-lg border border-[#10B981]/30 bg-[#10B981]/5 p-4 dark:border-[#34D399]/30 dark:bg-[#34D399]/10"
+            >
+              <div class="flex items-start gap-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#10B981] text-white dark:bg-[#34D399] dark:text-[#080B14]">
+                  <Sparkles class="h-4 w-4" />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                    Your wallet covers this order
+                  </p>
+                  <p class="mt-0.5 text-[12px] leading-relaxed text-[#475569] dark:text-[#94A3B8]">
+                    Balance: {{ formatPrice(wallet.balance) }} · Order total: {{ formatPrice(total) }}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <!-- Method selector -->
             <div class="mb-6 space-y-2">
               <label
                 v-for="m in paymentMethods"
                 :key="m.id"
-                class="flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition"
+                class="relative flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition"
                 :class="payment.method === m.id
                   ? 'border-[#2563EB] bg-[#2563EB]/5 dark:border-[#3B82F6] dark:bg-[#3B82F6]/10'
                   : 'border-[#E5E7EB] hover:border-[#CBD5E1] dark:border-[#2E3548] dark:hover:border-[#475569]'"
               >
                 <input type="radio" v-model="payment.method" :value="m.id" class="sr-only" />
+
+                <!-- Recommended badge for wallet -->
+                <span
+                  v-if="m.id === 'wallet'"
+                  class="absolute -top-2 right-3 rounded-full bg-[#10B981] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white dark:bg-[#34D399] dark:text-[#080B14]"
+                >
+                  Recommended
+                </span>
 
                 <div
                   class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
@@ -586,8 +686,47 @@ if (addressesStore.defaultAddress) {
               </label>
             </div>
 
-            <!-- Card form -->
-            <div v-if="payment.method === 'card'" class="space-y-4">
+            <!-- ===== WALLET DETAILS (when wallet is selected) ===== -->
+            <div v-if="payment.method === 'wallet'" class="space-y-4">
+
+              <div class="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4 dark:border-[#2E3548] dark:bg-[#1B202E]">
+                <div class="space-y-2.5">
+
+                  <div class="flex items-center justify-between text-[13px]">
+                    <span class="text-[#64748B] dark:text-[#94A3B8]">Wallet balance</span>
+                    <span class="font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
+                      {{ formatPrice(wallet.balance) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between text-[13px]">
+                    <span class="text-[#64748B] dark:text-[#94A3B8]">Order total</span>
+                    <span class="font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
+                      {{ formatPrice(total) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between border-t border-[#E5E7EB] pt-2.5 dark:border-[#2E3548]">
+                    <span class="text-[13px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                      Remaining balance
+                    </span>
+                    <span class="text-[15px] font-bold tabular-nums text-[#10B981] dark:text-[#34D399]">
+                      {{ formatPrice(wallet.balance - total) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 rounded-lg bg-[#F3F4F6] px-3 py-2.5 dark:bg-[#1B202E]">
+                <ShieldCheck class="h-4 w-4 text-[#10B981] dark:text-[#34D399]" />
+                <p class="text-[12px] text-[#475569] dark:text-[#94A3B8]">
+                  Instant payment — no card details required
+                </p>
+              </div>
+            </div>
+
+            <!-- ===== CARD FORM ===== -->
+            <div v-else-if="payment.method === 'card'" class="space-y-4">
 
               <div>
                 <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
@@ -677,7 +816,6 @@ if (addressesStore.defaultAddress) {
                 </div>
               </div>
 
-              <!-- Security note -->
               <div class="flex items-center gap-2 rounded-lg bg-[#F3F4F6] px-3 py-2.5 dark:bg-[#1B202E]">
                 <ShieldCheck class="h-4 w-4 text-[#10B981] dark:text-[#34D399]" />
                 <p class="text-[12px] text-[#475569] dark:text-[#94A3B8]">
@@ -686,7 +824,7 @@ if (addressesStore.defaultAddress) {
               </div>
             </div>
 
-            <!-- Non-card methods -->
+            <!-- ===== NON-CARD / NON-WALLET ===== -->
             <div
               v-else
               class="rounded-lg border border-dashed border-[#E5E7EB] p-6 text-center dark:border-[#2E3548]"
@@ -776,6 +914,9 @@ if (addressesStore.defaultAddress) {
                   </p>
                   <p v-if="payment.method === 'card'" class="text-[13px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
                     •••• •••• •••• {{ payment.cardNumber.replace(/\s/g, '').slice(-4) }}
+                  </p>
+                  <p v-else-if="payment.method === 'wallet'" class="text-[13px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+                    Balance after payment: {{ formatPrice(wallet.balance - total) }}
                   </p>
                 </div>
                 <button
@@ -984,6 +1125,22 @@ if (addressesStore.defaultAddress) {
               <Truck class="h-4 w-4 shrink-0 text-[#F59E0B] dark:text-[#FBBF24]" />
               <p class="text-[12px] leading-snug text-[#0F172A] dark:text-[#EDF1F7]">
                 Add <strong class="tabular-nums">{{ formatPrice(50000 - discountedSubtotal) }}</strong> more for free shipping
+              </p>
+            </div>
+
+            <!-- Wallet hint -->
+            <div
+              v-if="wallet.hasBalance && !canPayWithWallet"
+              class="mt-4 flex items-start gap-2 rounded-lg bg-[#EFF6FF] px-3 py-2.5 dark:bg-[#1E3A8A]/20"
+            >
+              <Wallet class="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
+              <p class="text-[12px] leading-snug text-[#0F172A] dark:text-[#EDF1F7]">
+                Wallet balance: <strong class="tabular-nums">{{ formatPrice(wallet.balance) }}</strong>
+                —
+                <NuxtLink to="/account/wallet" class="font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]">
+                  add {{ formatPrice(remainingAfterWallet) }} more
+                </NuxtLink>
+                to pay with wallet
               </p>
             </div>
 

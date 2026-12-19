@@ -41,6 +41,42 @@
         </div>
       </div>
   
+      <!-- ===== Wallet balance card ===== -->
+      <NuxtLink
+        to="/account/wallet"
+        @click="$emit('navigate')"
+        class="group block overflow-hidden rounded-2xl border border-[#DBEAFE] bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]/60 p-4 ring-1 ring-[#BFDBFE] transition hover:border-[#2563EB]/50 hover:shadow-md dark:border-[#1E3A8A]/50 dark:from-[#1E3A8A]/30 dark:to-[#1E3A8A]/10 dark:ring-[#3B82F6]/20 dark:hover:border-[#3B82F6]/50"
+      >
+        <div class="flex items-center justify-between gap-3">
+  
+          <!-- Left: icon + balance -->
+          <div class="flex min-w-0 items-center gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm dark:bg-[#3B82F6]">
+              <Wallet class="h-[18px] w-[18px]" />
+            </div>
+            <div class="min-w-0">
+              <p class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#2563EB] dark:text-[#60A5FA]">
+                Wallet balance
+              </p>
+              <p class="mt-0.5 truncate text-[18px] font-bold leading-none tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
+                {{ formatPrice(wallet.balance) }}
+              </p>
+            </div>
+          </div>
+  
+          <!-- Right: arrow -->
+          <ChevronRight class="h-4 w-4 shrink-0 text-[#2563EB] transition group-hover:translate-x-0.5 dark:text-[#60A5FA]" />
+        </div>
+  
+        <!-- Quick action hint -->
+        <div class="mt-3 flex items-center gap-1.5 border-t border-[#BFDBFE]/60 pt-3 dark:border-[#3B82F6]/20">
+          <Plus class="h-3 w-3 text-[#2563EB] dark:text-[#60A5FA]" />
+          <p class="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+            Add money or view transactions
+          </p>
+        </div>
+      </NuxtLink>
+  
       <!-- ===== Primary nav ===== -->
       <nav class="rounded-2xl border border-[#E5E7EB] bg-white p-2 dark:border-[#2E3548] dark:bg-[#121621]">
         <p class="px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#94A3B8] dark:text-[#64748B]">
@@ -101,11 +137,14 @@
   <script setup>
   import { computed } from 'vue'
   import {
-    LayoutDashboard, Package, UserRound, LogOut, Headphones, MapPin
+    LayoutDashboard, Package, UserRound, LogOut, Headphones, MapPin,
+    Wallet, ChevronRight, Plus
   } from 'lucide-vue-next'
   import { useAddressesStore } from '@/stores/addresses'
   import { useOrdersStore } from '@/stores/orders'
   import { useWishlistStore } from '@/stores/wishlist'
+  import { useWalletStore } from '@/stores/wallet'
+  import {useCurrency} from '@/composables/utils/useCurrency'
   
   defineEmits(['navigate'])
   
@@ -114,6 +153,10 @@
   const addresses = useAddressesStore()
   const orders = useOrdersStore()
   const wishlist = useWishlistStore()
+  const wallet = useWalletStore()
+  
+  // formatPrice is auto-imported from useCurrency composable
+  const { formatPrice } = useCurrency()
   
   const initials = computed(() => {
     const name = (auth.user?.name || 'Guest').trim()
@@ -122,10 +165,10 @@
   })
   
   const links = computed(() => [
-    { to: '/account',         label: 'Overview', icon: LayoutDashboard },
-    { to: '/account/orders',  label: 'Orders',   icon: Package, badge: orders.count || undefined },
-    { to: '/account/addresses',  label: 'Addresses',  icon: MapPin, badge: addresses.count || undefined },
-    { to: '/account/profile', label: 'Profile',  icon: UserRound }
+    { to: '/account',            label: 'Overview',   icon: LayoutDashboard },
+    { to: '/account/orders',     label: 'Orders',     icon: Package,  badge: orders.count || undefined },
+    { to: '/account/addresses',  label: 'Addresses',  icon: MapPin,   badge: addresses.count || undefined },
+    { to: '/account/profile',    label: 'Profile',    icon: UserRound }
   ])
   
   const isActive = (path) => {

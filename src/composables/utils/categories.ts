@@ -18,14 +18,14 @@ import {
       name: 'Electronics',
       tagline: 'Tech, audio, and gadgets',
       icon: Laptop,
-      image: '/images/categories/electronics.jpg'
+      image: '/electronics.png'
     },
     {
       slug: 'fashion',
       name: 'Fashion',
       tagline: 'Style for every occasion',
       icon: Shirt,
-      image: '/images/categories/fashion.jpg'
+      image: '/fashion.png'
     },
     {
       slug: 'home-living',
@@ -46,7 +46,7 @@ import {
       name: 'Sports & Outdoors',
       tagline: 'Gear up for adventure',
       icon: Dumbbell,
-      image: '/images/categories/sports.jpg'
+      image: '/sports-outdoors.jpg'
     },
     {
       slug: 'toys',
