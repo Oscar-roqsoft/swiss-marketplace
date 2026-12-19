@@ -68,6 +68,9 @@
   
             <!-- Actions -->
             <div class="flex items-center gap-2">
+
+              <!-- <LanguageSwitcher />
+              <CurrencySwitcher /> -->
   
               <UiThemeToggle />
   
@@ -427,7 +430,7 @@
         <slot />
 
         <footer
-      class="border-t border-[#E5E7EB] w-full  bg-white dark:border-[#2E3548] dark:bg-[#121621] pb-10"
+      class="border-t border-[#E5E7EB] w-full  bg-white dark:border-[#2E3548] dark:bg-[#121621] pb-40"
     >
       <!-- Top band: newsletter -->
       <div class="border-b border-[#E5E7EB] dark:border-[#2E3548]">
@@ -519,6 +522,11 @@
                 <component :is="social.icon" class="h-[18px] w-[18px]" />
               </a>
             </div>
+
+            <!-- <div class="flex items-end justify-end gap-2">
+            <LanguageSwitcher />
+            <CurrencySwitcher />
+            </div> -->
 
             <!-- Payment methods -->
             <div class="mt-8">
@@ -629,6 +637,22 @@
   
               <!-- Drawer body -->
               <div class="flex-1 overflow-y-auto px-4 py-5">
+
+                <nav class="space-y-0.5">
+                  <NuxtLink
+                    v-for="link in mainLinks"
+                    :key="link.to"
+                    :to="link.to"
+                    @click="menuOpen = false"
+                    class="block rounded-lg px-3 py-3 text-sm font-medium text-[#475569]
+                           transition hover:bg-[#2563EB]/10 hover:text-[#2563EB]
+                           dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
+                  >
+                    {{ link.name }}
+                  </NuxtLink>
+                </nav>
+
+                <div class="my-5 border-t border-[#E5E7EB] dark:border-[#2E3548]"></div>
   
                 <h3 class="mb-3 px-2 text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] dark:text-[#64748B]">
                   My Account
@@ -671,21 +695,9 @@
                   </NuxtLink>
                 </nav>
   
-                <div class="my-5 border-t border-[#E5E7EB] dark:border-[#2E3548]"></div>
+               
   
-                <nav class="space-y-0.5">
-                  <NuxtLink
-                    v-for="link in mainLinks"
-                    :key="link.to"
-                    :to="link.to"
-                    @click="menuOpen = false"
-                    class="block rounded-lg px-3 py-3 text-sm font-medium text-[#475569]
-                           transition hover:bg-[#2563EB]/10 hover:text-[#2563EB]
-                           dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
-                  >
-                    {{ link.name }}
-                  </NuxtLink>
-                </nav>
+              
               </div>
   
               <!-- Drawer footer -->
@@ -723,6 +735,7 @@
   import { useWishlistStore } from '@/stores/wishlist'
   import { useRouter } from 'vue-router'
   import { useAuthStore } from '@/stores/auth'
+  import { useLanguage } from '@/composables/utils/useLanguage'
   
   const route = useRoute()
   const menuOpen = ref(false)
@@ -761,15 +774,17 @@ onBeforeUnmount(() => document.removeEventListener('click', handleAccountOutside
     { name: "Kids' Fashion",          icon: Baby,       slug: 'kids-fashion' }
   ]
   
-  const mainLinks = [
-    { name: 'Home',         to: '/' },
-    { name: 'Shop',         to: '/shop' },
-    // { name: 'Deals',        to: '/deals' },
-    // { name: 'New Arrivals', to: '/new-arrivals' },
-    // { name: 'Best Sellers', to: '/best-sellers' },
-    { name: 'Track Order',  to: '/track-order' },
-    { name: 'Contact Us',   to: '/contact' }
-  ]
+  const { t } = useLanguage()
+
+const mainLinks = computed(() => [
+  { name: t('nav.home'),         to: '/' },
+  { name: t('nav.shop'),         to: '/shop' },
+  { name: t('nav.deals'),        to: '/deals' },
+  { name: t('nav.newArrivals'),  to: '/new-arrivals' },
+  { name: t('nav.bestSellers'),  to: '/best-sellers' },
+  { name: t('nav.trackOrder'),   to: '/track-order' },
+  { name: t('nav.contact'),      to: '/contact' }
+])
   
   const accountLinks = [
     { name: 'My Account',     to: '/account',      icon: UserRound },
@@ -796,7 +811,7 @@ const footerLinks = [
     links: [
       { name: 'All Products',  to: '/shop' },
       { name: 'Categories',    to: '/categories' },
-      // { name: 'Deals',         to: '/deals' },
+      { name: 'Deals',         to: '/deals' },
       { name: 'New Arrivals',  to: '/new-arrivals' },
       { name: 'Best Sellers',  to: '/best-sellers' }
     ]
@@ -808,7 +823,7 @@ const footerLinks = [
       { name: 'Track Order',      to: '/track-order' },
       { name: 'Shipping & Returns', to: '/shipping' },
       { name: 'FAQ',              to: '/faq' },
-      // { name: 'Size Guide',       to: '/size-guide' }
+      { name: 'Size Guide',       to: '/size-guide' }
     ]
   },
   {
@@ -826,7 +841,7 @@ const legalLinks = [
   { name: 'Privacy Policy',  to: '/privacy' },
   { name: 'Terms of Service', to: '/terms' },
   { name: 'Cookie Policy',   to: '/cookies' },
-  // { name: 'Impressum',       to: '/impressum' }
+  { name: 'Impressum',       to: '/impressum' }
 ]
 
 // Payment method labels — swap for your real ones (Twint, PostFinance, Stripe...)

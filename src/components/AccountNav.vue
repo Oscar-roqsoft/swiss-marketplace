@@ -101,13 +101,17 @@
   <script setup>
   import { computed } from 'vue'
   import {
-    LayoutDashboard, Package, UserRound, LogOut, Headphones
+    LayoutDashboard, Package, UserRound, LogOut, Headphones, MapPin
   } from 'lucide-vue-next'
+  import { useAddressesStore } from '@/stores/addresses'
+  import { useOrdersStore } from '@/stores/orders'
+  import { useWishlistStore } from '@/stores/wishlist'
   
   defineEmits(['navigate'])
   
   const route = useRoute()
   const auth = useAuthStore()
+  const addresses = useAddressesStore()
   const orders = useOrdersStore()
   const wishlist = useWishlistStore()
   
@@ -120,6 +124,7 @@
   const links = computed(() => [
     { to: '/account',         label: 'Overview', icon: LayoutDashboard },
     { to: '/account/orders',  label: 'Orders',   icon: Package, badge: orders.count || undefined },
+    { to: '/account/addresses',  label: 'Addresses',  icon: MapPin, badge: addresses.count || undefined },
     { to: '/account/profile', label: 'Profile',  icon: UserRound }
   ])
   

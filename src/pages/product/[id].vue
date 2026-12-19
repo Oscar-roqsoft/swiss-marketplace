@@ -316,22 +316,22 @@
     </button>
   </div>
 
-  <button
+    <button
     type="button"
-    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[13px] font-medium text-[#0F172A] transition
-           hover:border-[#0F172A] hover:bg-[#0F172A] hover:text-white
-           dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7]
-           dark:hover:border-[#EDF1F7] dark:hover:bg-[#EDF1F7] dark:hover:text-[#0F172A]"
+    @click="reviewModalOpen = true"
+    class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[13px] font-medium text-[#0F172A] transition hover:border-[#0F172A] hover:bg-[#0F172A] hover:text-white dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#EDF1F7] dark:hover:bg-[#EDF1F7] dark:hover:text-[#0F172A]"
   >
     <PenLine class="h-3.5 w-3.5" />
     Write a review
   </button>
 </div>
 
+
+
 <!-- Individual reviews -->
 <div class="mt-5 space-y-3">
   <article
-    v-for="(review, i) in reviews"
+    v-for="(review, i) in productReviews"
     :key="review.id"
     class="group relative rounded-xl border border-[#E5E7EB] bg-white p-5 transition-all duration-200
            hover:border-[#CBD5E1] hover:shadow-sm
@@ -451,6 +451,12 @@
   </button>
 </div>
 
+<ReviewForm
+  v-model="reviewModalOpen"
+  :product-id="product.id"
+  @review-added="handleReviewAdded"
+/>
+
 </div>
 
         </div>
@@ -486,6 +492,35 @@ import {
   Star, Heart, ShoppingCart, Truck, ShieldCheck, RotateCcw,
   ChevronRight, Check, Share2, ThumbsUp
 } from 'lucide-vue-next'
+import { useReviewsStore } from '@/stores/reviews'
+
+const reviewsStore = useReviewsStore()
+const reviewModalOpen = ref(false)
+
+const handleReviewAdded = () => {
+  reviewModalOpen.value = false
+}
+
+const seedReviews = ref([
+  {
+    id: 1,
+    name: 'Sarah Mitchell',
+    initials: 'SM',
+    color: '#3B82F6',
+    date: '2 weeks ago',
+    rating: 5,
+    verified: true,
+    title: 'Best earbuds I\'ve owned',
+    body: 'The noise cancellation is genuinely impressive — I use these on my daily commute and can\'t hear the train at all. Battery life is as advertised, and the case is small enough to fit in my pocket. Would buy again.',
+    helpful: 24
+  }
+])
+
+const productReviews = computed(() => {
+  const stored = reviewsStore.byProduct(product.value.id)
+  // Combine with seed reviews (if any)
+  return [...stored, ...seedReviews.value]
+})
 
 const product = ref({
   id: 1,
