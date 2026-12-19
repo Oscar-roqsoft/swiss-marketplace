@@ -647,6 +647,8 @@
                     class="block rounded-lg px-3 py-3 text-sm font-medium text-[#475569]
                            transition hover:bg-[#2563EB]/10 hover:text-[#2563EB]
                            dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
+                    active-class="!bg-[#2563EB]/10 !text-[#2563EB] !font-semibold
+                            dark:!bg-[#3B82F6]/15 dark:!text-[#60A5FA]"
                   >
                     {{ link.name }}
                   </NuxtLink>

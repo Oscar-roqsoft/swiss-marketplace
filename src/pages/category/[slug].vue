@@ -176,7 +176,7 @@ const sortOptions = [
           </div>
 
           <NuxtLink
-            to="/categories"
+            to="/category"
             class="relative inline-flex h-10 w-fit items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-4 text-[13px] font-semibold text-[#0F172A] transition hover:border-[#94A3B8] dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#64748B]"
           >
             <ArrowLeft class="h-3.5 w-3.5" />
