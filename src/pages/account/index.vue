@@ -1,53 +1,78 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import {
   Package, Truck, Check, ChevronRight, ShoppingBag,
-  Heart, TrendingUp, ArrowRight, Clock, Wallet
+  Heart, ArrowRight, Wallet, UserRound, MapPin,
 } from 'lucide-vue-next'
+
+// ─── Explicit imports ──────────────────────────────────
+import { useAuthStore } from '@/stores/auth'
+import { useOrdersStore } from '@/stores/orders'
+import { useOrdersActions } from '@/composables/actions/orders'
+import { useWishlistStore } from '@/stores/wishlist'
+import { useWishlistActions } from '@/composables/actions/wishlist'
+import { useWalletStore } from '@/stores/wallet'
+import { useWalletActions } from '@/composables/actions/wallet'
+import {useCurrency} from '@/composables/utils/useCurrency'
 
 definePageMeta({
   layout: 'account',
-  middleware: 'auth'
+  middleware: 'auth',
 })
 
 const auth = useAuthStore()
 const orders = useOrdersStore()
+const ordersActions = useOrdersActions()
 const wishlist = useWishlistStore()
+const wishlistActions = useWishlistActions()
+const wallet = useWalletStore()
+const walletActions = useWalletActions()
+const { formatPrice } = useCurrency()
 
-// Recent orders (max 5)
+// ─── Fetch everything on mount (cache-aware) ───────────
+onMounted(async () => {
+  await Promise.all([
+    ordersActions.fetchMyOrders(),
+    walletActions.fetchWallet(),
+    wishlistActions.fetchWishlist(),
+  ]).catch(() => {})
+})
+
+// ─── Computed ──────────────────────────────────────────
 const recentOrders = computed(() => orders.orders.slice(0, 5))
 
-// Stats — computed from store
 const stats = computed(() => [
   {
     label: 'Total orders',
     value: orders.count,
     icon: Package,
-    trend: '+2 this month',
-    color: '#2563EB'
+    trend: 'All time',
+    color: '#2563EB',
   },
   {
     label: 'In transit',
-    value: orders.orders.filter(o => o.status === 'shipped' || o.status === 'out-for-delivery').length,
+    value: orders.orders.filter((o) =>
+      ['shipped', 'out-for-delivery'].includes(o.status)
+    ).length,
     icon: Truck,
     trend: 'On the way',
-    color: '#F59E0B'
+    color: '#F59E0B',
   },
   {
     label: 'Delivered',
-    value: orders.orders.filter(o => o.status === 'delivered').length,
+    value: orders.orders.filter((o) => o.status === 'delivered').length,
     icon: Check,
-    trend: 'All time',
-    color: '#10B981'
+    trend: 'Completed',
+    color: '#10B981',
   },
   {
-    label: 'Total spent',
-    value: orders.orders.reduce((s, o) => s + o.total, 0),
+    label: 'Wallet balance',
+    value: wallet.balance,
     icon: Wallet,
-    trend: 'Lifetime',
+    trend: 'Available',
     color: '#8B5CF6',
-    isCurrency: true
-  }
+    isCurrency: true,
+  },
 ])
 
 const formatDate = (iso) =>
@@ -58,14 +83,14 @@ const statusConfig = {
   shipped:            { label: 'Shipped',          color: '#2563EB' },
   'out-for-delivery': { label: 'Out for delivery', color: '#3B82F6' },
   delivered:          { label: 'Delivered',        color: '#10B981' },
-  cancelled:          { label: 'Cancelled',        color: '#EF4444' }
+  cancelled:          { label: 'Cancelled',        color: '#EF4444' },
 }
 </script>
 
 <template>
   <div class="space-y-6">
 
-    <!-- ===== Greeting + CTA ===== -->
+    <!-- Greeting + CTA -->
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="text-[26px] font-bold tracking-[-0.02em] text-[#0F172A] dark:text-[#EDF1F7]">
@@ -85,20 +110,18 @@ const statusConfig = {
       </NuxtLink>
     </div>
 
-    <!-- ===== Stats grid ===== -->
+    <!-- Stats grid -->
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
       <div
         v-for="stat in stats"
         :key="stat.label"
         class="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 transition hover:border-[#CBD5E1] dark:border-[#2E3548] dark:bg-[#121621] dark:hover:border-[#475569]"
       >
-        <!-- Colored accent dot -->
         <div
           class="absolute right-3 top-3 h-2 w-2 rounded-full"
           :style="{ backgroundColor: stat.color }"
         />
 
-        <!-- Icon -->
         <div
           class="mb-3 flex h-10 w-10 items-center justify-center rounded-xl"
           :style="{ backgroundColor: stat.color + '15', color: stat.color }"
@@ -106,15 +129,13 @@ const statusConfig = {
           <component :is="stat.icon" class="h-[18px] w-[18px]" />
         </div>
 
-        <!-- Value -->
         <p
-          class="text-[24px] font-bold leading-none tracking-[-0.02em] tabular-nums text-[#0F172A] dark:text-[#EDF1F7]"
-          :class="stat.isCurrency ? 'text-[18px] sm:text-[22px]' : ''"
+          class="font-bold leading-none tracking-[-0.02em] tabular-nums text-[#0F172A] dark:text-[#EDF1F7]"
+          :class="stat.isCurrency ? 'text-[18px] sm:text-[22px]' : 'text-[24px]'"
         >
           {{ stat.isCurrency ? formatPrice(stat.value) : stat.value }}
         </p>
 
-        <!-- Label + trend -->
         <p class="mt-1.5 text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8]">
           {{ stat.label }}
         </p>
@@ -124,13 +145,12 @@ const statusConfig = {
       </div>
     </div>
 
-    <!-- ===== Two-column layout ===== -->
+    <!-- Two-column layout -->
     <div class="grid gap-6 lg:grid-cols-[1fr_320px]">
 
-      <!-- ===== Recent orders (scrollable) ===== -->
+      <!-- Recent orders -->
       <div class="rounded-2xl border border-[#E5E7EB] bg-white dark:border-[#2E3548] dark:bg-[#121621]">
 
-        <!-- Header -->
         <div class="flex items-center justify-between border-b border-[#F3F4F6] p-5 dark:border-[#1B202E]">
           <div>
             <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-[#0F172A] dark:text-[#EDF1F7]">
@@ -149,9 +169,20 @@ const statusConfig = {
           </NuxtLink>
         </div>
 
-        <!-- Empty state -->
+        <!-- Loading -->
+        <div v-if="orders.loading && orders.isEmpty" class="space-y-3 p-5">
+          <div v-for="i in 3" :key="i" class="flex animate-pulse items-center gap-3">
+            <div class="h-11 w-11 rounded-lg bg-[#E5E7EB] dark:bg-[#1B202E]" />
+            <div class="flex-1 space-y-1.5">
+              <div class="h-3 w-1/3 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+              <div class="h-2.5 w-2/5 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty -->
         <div
-          v-if="orders.isEmpty"
+          v-else-if="orders.isEmpty"
           class="flex flex-col items-center justify-center px-6 py-12 text-center"
         >
           <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#F3F4F6] dark:bg-[#1B202E]">
@@ -172,18 +203,15 @@ const statusConfig = {
           </NuxtLink>
         </div>
 
-        <!-- Orders list (scrollable if > 5) -->
-        <div
-          v-else
-          class="max-h-[420px] overflow-y-auto scrollbar-thin"
-        >
+        <!-- List -->
+        <div v-else class="max-h-[420px] overflow-y-auto scrollbar-thin">
           <ul class="divide-y divide-[#F3F4F6] dark:divide-[#1B202E]">
             <li v-for="order in recentOrders" :key="order.id">
               <NuxtLink
                 :to="`/account/orders/${order.id}`"
                 class="group flex items-center gap-3 p-4 transition hover:bg-[#F8FAFC] dark:hover:bg-[#1B202E]"
               >
-                <!-- Thumbnail stack -->
+                <!-- Thumbnails -->
                 <div class="flex -space-x-3 shrink-0">
                   <div
                     v-for="item in order.items.slice(0, 2)"
@@ -200,28 +228,28 @@ const statusConfig = {
                   </div>
                 </div>
 
-                <!-- Info -->
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
                     <p class="truncate text-[14px] font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
-                      {{ order.id }}
+                      {{ order.orderNumber || order.id }}
                     </p>
                     <span
                       class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
                       :style="{
-                        backgroundColor: statusConfig[order.status].color + '15',
-                        color: statusConfig[order.status].color
+                        backgroundColor: (statusConfig[order.status]?.color || '#64748B') + '15',
+                        color: statusConfig[order.status]?.color || '#64748B',
                       }"
                     >
-                      {{ statusConfig[order.status].label }}
+                      {{ statusConfig[order.status]?.label || order.status }}
                     </span>
                   </div>
                   <p class="mt-0.5 truncate text-[12px] text-[#94A3B8] dark:text-[#64748B]">
-                    {{ formatDate(order.date) }} · {{ order.items.reduce((s, i) => s + i.quantity, 0) }} {{ order.items.reduce((s, i) => s + i.quantity, 0) === 1 ? 'item' : 'items' }}
+                    {{ formatDate(order.date) }} ·
+                    {{ order.items.reduce((s, i) => s + i.quantity, 0) }}
+                    {{ order.items.reduce((s, i) => s + i.quantity, 0) === 1 ? 'item' : 'items' }}
                   </p>
                 </div>
 
-                <!-- Total + chevron -->
                 <div class="flex shrink-0 items-center gap-2">
                   <p class="text-[14px] font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
                     {{ formatPrice(order.total) }}
@@ -234,8 +262,30 @@ const statusConfig = {
         </div>
       </div>
 
-      <!-- ===== Right column: quick actions ===== -->
+      <!-- Right column: quick actions -->
       <div class="space-y-4">
+
+        <!-- Wallet card -->
+        <NuxtLink
+          to="/account/wallet"
+          class="group block overflow-hidden rounded-2xl border border-[#DBEAFE] bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]/60 p-5 ring-1 ring-[#BFDBFE] transition hover:border-[#2563EB]/50 hover:shadow-md dark:border-[#1E3A8A]/50 dark:from-[#1E3A8A]/30 dark:to-[#1E3A8A]/10 dark:ring-[#3B82F6]/20 dark:hover:border-[#3B82F6]/50"
+        >
+          <div class="flex items-start justify-between">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm dark:bg-[#3B82F6]">
+              <Wallet class="h-[18px] w-[18px]" />
+            </div>
+            <ChevronRight class="h-4 w-4 text-[#2563EB] transition group-hover:translate-x-0.5 dark:text-[#60A5FA]" />
+          </div>
+          <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#2563EB] dark:text-[#60A5FA]">
+            Wallet balance
+          </p>
+          <p class="mt-1 text-[22px] font-bold leading-none tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
+            {{ formatPrice(wallet.balance) }}
+          </p>
+          <p class="mt-2 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+            Tap to add money or view transactions
+          </p>
+        </NuxtLink>
 
         <!-- Wishlist summary -->
         <NuxtLink
@@ -248,7 +298,6 @@ const statusConfig = {
             </div>
             <ChevronRight class="h-4 w-4 text-[#94A3B8] transition group-hover:translate-x-0.5 dark:text-[#64748B]" />
           </div>
-
           <p class="mt-4 text-[24px] font-bold leading-none tracking-[-0.02em] tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
             {{ wishlist.count }}
           </p>
@@ -278,6 +327,7 @@ const statusConfig = {
             Update name, email, and password
           </p>
         </NuxtLink>
+
       </div>
     </div>
 

@@ -1,7 +1,130 @@
+<script setup>
+import { reactive, computed, ref, watch } from 'vue'
+import {
+  User, Mail, Lock, Save, Check, Eye, EyeOff, Phone, MapPin,
+} from 'lucide-vue-next'
 
+// ─── Explicit imports ──────────────────────────────────
+import { useAuthStore } from '@/stores/auth'
+import { useAuthActions } from '@/composables/actions/auth'
+import { useUserActions } from '@/composables/actions/user'
+
+definePageMeta({
+  layout: 'account',
+  middleware: 'auth',
+})
+
+const auth = useAuthStore()
+const authActions = useAuthActions()
+const userActions = useUserActions()
+
+// ─── Profile form ──────────────────────────────────────
+const profile = reactive({
+  name: auth.user?.name || '',
+  phone: auth.user?.phone || '',
+  country: auth.user?.country || 'Nigeria',
+  city: auth.user?.city || '',
+  address: auth.user?.address || '',
+  bio: auth.user?.bio || '',
+})
+
+const profileErrors = reactive({ name: '' })
+const profileSaved = ref(false)
+const savingProfile = ref(false)
+
+// Watch auth.user — prefill when it loads
+watch(
+  () => auth.user,
+  (u) => {
+    if (u && !profile.name) {
+      profile.name = u.name || ''
+      profile.phone = u.phone || ''
+      profile.country = u.country || 'Nigeria'
+      profile.city = u.city || ''
+      profile.address = u.address || ''
+      profile.bio = u.bio || ''
+    }
+  },
+  { immediate: true }
+)
+
+const profileDirty = computed(
+  () =>
+    profile.name !== (auth.user?.name || '') ||
+    profile.phone !== (auth.user?.phone || '') ||
+    profile.country !== (auth.user?.country || 'Nigeria') ||
+    profile.city !== (auth.user?.city || '') ||
+    profile.address !== (auth.user?.address || '') ||
+    profile.bio !== (auth.user?.bio || '')
+)
+
+const validateProfile = () => {
+  profileErrors.name = ''
+  if (!profile.name.trim()) profileErrors.name = 'Name is required'
+  else if (profile.name.trim().length < 2) profileErrors.name = 'Name is too short'
+  return !profileErrors.name
+}
+
+const saveProfile = async () => {
+  if (!validateProfile()) return
+  savingProfile.value = true
+  try {
+    await userActions.updateProfile({
+      name: profile.name.trim(),
+      phone: profile.phone.trim(),
+      country: profile.country.trim(),
+      city: profile.city.trim(),
+      address: profile.address.trim(),
+      bio: profile.bio.trim(),
+    })
+    profileSaved.value = true
+    setTimeout(() => { profileSaved.value = false }, 2500)
+  } finally {
+    savingProfile.value = false
+  }
+}
+
+// ─── Password form ─────────────────────────────────────
+const password = reactive({ current: '', new: '', confirm: '' })
+const passwordErrors = reactive({ current: '', new: '', confirm: '' })
+const passwordSaved = ref(false)
+const savingPassword = ref(false)
+const showCurrent = ref(false)
+const showNew = ref(false)
+const showConfirm = ref(false)
+
+const validatePassword = () => {
+  passwordErrors.current = ''
+  passwordErrors.new = ''
+  passwordErrors.confirm = ''
+
+  if (!password.current) passwordErrors.current = 'Required'
+  if (!password.new) passwordErrors.new = 'Required'
+  else if (password.new.length < 8) passwordErrors.new = 'At least 8 characters'
+  if (!password.confirm) passwordErrors.confirm = 'Required'
+  else if (password.new !== password.confirm) passwordErrors.confirm = 'Passwords do not match'
+
+  return !passwordErrors.current && !passwordErrors.new && !passwordErrors.confirm
+}
+
+const savePassword = async () => {
+  if (!validatePassword()) return
+  savingPassword.value = true
+  try {
+    await authActions.updatePassword(password.current, password.new)
+    password.current = ''
+    password.new = ''
+    password.confirm = ''
+    passwordSaved.value = true
+    setTimeout(() => { passwordSaved.value = false }, 2500)
+  } finally {
+    savingPassword.value = false
+  }
+}
+</script>
 
 <template>
-  <div class="space-y-6 mb-40">
+  <div class="space-y-6">
 
     <div>
       <h1 class="text-[24px] font-bold tracking-[-0.02em] text-[#0F172A] dark:text-[#EDF1F7]">
@@ -12,7 +135,7 @@
       </p>
     </div>
 
-    <!-- ===== Personal info ===== -->
+    <!-- Personal info -->
     <form
       @submit.prevent="saveProfile"
       class="rounded-2xl border border-[#E5E7EB] bg-white p-6 dark:border-[#2E3548] dark:bg-[#121621]"
@@ -22,11 +145,12 @@
           Personal information
         </h2>
         <p class="mt-0.5 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-          Update your name and email
+          Update your name, phone, and address
         </p>
       </div>
 
       <div class="space-y-4">
+
         <!-- Name -->
         <div>
           <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
@@ -41,7 +165,7 @@
                 'h-11 w-full rounded-lg border bg-white pl-10 pr-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
                 profileErrors.name
                   ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
               ]"
             />
           </div>
@@ -50,7 +174,7 @@
           </p>
         </div>
 
-        <!-- Email -->
+        <!-- Email (read-only — changing email requires verification) -->
         <div>
           <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
             Email address
@@ -58,18 +182,90 @@
           <div class="relative">
             <Mail class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8] dark:text-[#64748B]" />
             <input
-              v-model="profile.email"
+              :value="auth.user?.email"
               type="email"
-              :class="[
-                'h-11 w-full rounded-lg border bg-white pl-10 pr-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
-                profileErrors.email
-                  ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-              ]"
+              disabled
+              class="h-11 w-full cursor-not-allowed rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] pl-10 pr-3.5 text-[14px] text-[#64748B] outline-none dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#94A3B8]"
             />
           </div>
-          <p v-if="profileErrors.email" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-            {{ profileErrors.email }}
+          <p class="mt-1 text-[11px] text-[#94A3B8] dark:text-[#64748B]">
+            Email changes require verification (coming soon)
+          </p>
+        </div>
+
+        <!-- Phone -->
+        <div>
+          <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+            Phone number
+          </label>
+          <div class="relative">
+            <Phone class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8] dark:text-[#64748B]" />
+            <input
+              v-model="profile.phone"
+              type="tel"
+              placeholder="+234 800 000 0000"
+              class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white pl-10 pr-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+            />
+          </div>
+        </div>
+
+        <!-- Address -->
+        <div>
+          <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+            Address
+          </label>
+          <div class="relative">
+            <MapPin class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8] dark:text-[#64748B]" />
+            <input
+              v-model="profile.address"
+              type="text"
+              placeholder="123 Main Street"
+              class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white pl-10 pr-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+            />
+          </div>
+        </div>
+
+        <!-- City + Country -->
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+              City
+            </label>
+            <input
+              v-model="profile.city"
+              type="text"
+              placeholder="Lagos"
+              class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+              Country
+            </label>
+            <input
+              v-model="profile.country"
+              type="text"
+              placeholder="Nigeria"
+              class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+            />
+          </div>
+        </div>
+
+        <!-- Bio -->
+        <div>
+          <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+            Bio <span class="font-normal text-[#94A3B8] dark:text-[#64748B]">(optional)</span>
+          </label>
+          <textarea
+            v-model="profile.bio"
+            rows="3"
+            maxlength="200"
+            placeholder="Tell us a bit about yourself…"
+            class="w-full resize-y rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-3 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+          />
+          <p class="mt-1 text-[11px] text-[#94A3B8] dark:text-[#64748B]">
+            {{ profile.bio.length }} / 200
           </p>
         </div>
       </div>
@@ -92,16 +288,16 @@
 
         <button
           type="submit"
-          :disabled="!profileDirty"
+          :disabled="!profileDirty || savingProfile"
           class="ml-auto inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-5 text-[14px] font-semibold text-white transition hover:bg-[#1D4ED8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#3B82F6] dark:hover:bg-[#60A5FA]"
         >
           <Save class="h-4 w-4" />
-          Save changes
+          {{ savingProfile ? 'Saving…' : 'Save changes' }}
         </button>
       </div>
     </form>
 
-    <!-- ===== Password ===== -->
+    <!-- Password -->
     <form
       @submit.prevent="savePassword"
       class="rounded-2xl border border-[#E5E7EB] bg-white p-6 dark:border-[#2E3548] dark:bg-[#121621]"
@@ -116,6 +312,7 @@
       </div>
 
       <div class="space-y-4">
+
         <!-- Current -->
         <div>
           <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
@@ -130,7 +327,7 @@
                 'h-11 w-full rounded-lg border bg-white pl-10 pr-11 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
                 passwordErrors.current
                   ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
               ]"
             />
             <button
@@ -161,7 +358,7 @@
                 'h-11 w-full rounded-lg border bg-white pl-10 pr-11 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
                 passwordErrors.new
                   ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
               ]"
             />
             <button
@@ -192,7 +389,7 @@
                 'h-11 w-full rounded-lg border bg-white pl-10 pr-11 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
                 passwordErrors.confirm
                   ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                  : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
               ]"
             />
             <button
@@ -228,91 +425,14 @@
 
         <button
           type="submit"
-          class="ml-auto inline-flex h-10 items-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-5 text-[14px] font-semibold text-[#0F172A] transition hover:border-[#0F172A] hover:bg-[#0F172A] hover:text-white active:scale-[0.98] dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#EDF1F7] dark:hover:bg-[#EDF1F7] dark:hover:text-[#0F172A]"
+          :disabled="savingPassword"
+          class="ml-auto inline-flex h-10 items-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-5 text-[14px] font-semibold text-[#0F172A] transition hover:border-[#0F172A] hover:bg-[#0F172A] hover:text-white active:scale-[0.98] disabled:opacity-50 dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#EDF1F7] dark:hover:bg-[#EDF1F7] dark:hover:text-[#0F172A]"
         >
           <Save class="h-4 w-4" />
-          Update password
+          {{ savingPassword ? 'Updating…' : 'Update password' }}
         </button>
       </div>
     </form>
 
   </div>
 </template>
-
-
-<script setup>
-import { ref, reactive, computed } from 'vue'
-import { User, Mail, Lock, Save, Check, Eye, EyeOff } from 'lucide-vue-next'
-
-definePageMeta({
-  layout: 'account',
-  middleware: 'auth'
-})
-
-const auth = useAuthStore()
-
-const profile = reactive({
-  name: auth.user?.name || '',
-  email: auth.user?.email || ''
-})
-
-const profileErrors = reactive({ name: '', email: '' })
-const profileSaved = ref(false)
-
-const password = reactive({
-  current: '',
-  new: '',
-  confirm: ''
-})
-const passwordErrors = reactive({ current: '', new: '', confirm: '' })
-const passwordSaved = ref(false)
-const showCurrent = ref(false)
-const showNew = ref(false)
-const showConfirm = ref(false)
-
-const profileDirty = computed(
-  () => profile.name !== auth.user?.name || profile.email !== auth.user?.email
-)
-
-const validateProfile = () => {
-  profileErrors.name = ''
-  profileErrors.email = ''
-  if (!profile.name.trim()) profileErrors.name = 'Name is required'
-  if (!profile.email.trim()) profileErrors.email = 'Email is required'
-  else if (!/^\S+@\S+\.\S+$/.test(profile.email)) profileErrors.email = 'Invalid email'
-  return !profileErrors.name && !profileErrors.email
-}
-
-const saveProfile = async () => {
-  if (!validateProfile()) return
-  // TODO: call API
-  if (auth.user) {
-    auth.user.name = profile.name
-    auth.user.email = profile.email
-  }
-  profileSaved.value = true
-  setTimeout(() => { profileSaved.value = false }, 2500)
-}
-
-const validatePassword = () => {
-  passwordErrors.current = ''
-  passwordErrors.new = ''
-  passwordErrors.confirm = ''
-  if (!password.current) passwordErrors.current = 'Required'
-  if (!password.new) passwordErrors.new = 'Required'
-  else if (password.new.length < 8) passwordErrors.new = 'At least 8 characters'
-  if (!password.confirm) passwordErrors.confirm = 'Required'
-  else if (password.new !== password.confirm) passwordErrors.confirm = 'Passwords do not match'
-  return !passwordErrors.current && !passwordErrors.new && !passwordErrors.confirm
-}
-
-const savePassword = async () => {
-  if (!validatePassword()) return
-  // TODO: call API
-  password.current = ''
-  password.new = ''
-  password.confirm = ''
-  passwordSaved.value = true
-  setTimeout(() => { passwordSaved.value = false }, 2500)
-}
-</script>

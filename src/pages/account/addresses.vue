@@ -1,21 +1,31 @@
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import {
   MapPin, Plus, Edit3, Trash2, Check, Star, X,
-  Home, Briefcase, Building2
+  Home, Briefcase, Building2,
 } from 'lucide-vue-next'
+
+// ─── Explicit imports ──────────────────────────────────
 import { useAddressesStore } from '@/stores/addresses'
+import { useAddressesActions } from '@/composables/actions/addresses'
 
 definePageMeta({
   layout: 'account',
-  middleware: 'auth'
+  middleware: 'auth',
 })
 
 const addresses = useAddressesStore()
+const addressesActions = useAddressesActions()
 
-// ===== Modal state =====
+// ─── Fetch on mount ────────────────────────────────────
+onMounted(async () => {
+  await addressesActions.fetchAddresses()
+})
+
+// ─── Modal state ───────────────────────────────────────
 const modalOpen = ref(false)
 const editingId = ref(null)
+const saving = ref(false)
 
 const form = reactive({
   label: 'Home',
@@ -27,17 +37,17 @@ const form = reactive({
   postalCode: '',
   country: 'Nigeria',
   phone: '',
-  isDefault: false
+  isDefault: false,
 })
 
 const errors = reactive({
-  firstName: '', lastName: '', address: '', city: '', state: '', postalCode: ''
+  firstName: '', lastName: '', address: '', city: '', state: '', postalCode: '',
 })
 
 const labels = [
-  { value: 'Home',     icon: Home },
-  { value: 'Work',     icon: Briefcase },
-  { value: 'Other',    icon: Building2 }
+  { value: 'Home',  icon: Home },
+  { value: 'Work',  icon: Briefcase },
+  { value: 'Other', icon: Building2 },
 ]
 
 const resetForm = () => {
@@ -51,7 +61,7 @@ const resetForm = () => {
   form.country = 'Nigeria'
   form.phone = ''
   form.isDefault = false
-  Object.keys(errors).forEach(k => errors[k] = '')
+  Object.keys(errors).forEach((k) => ((errors)[k] = ''))
   editingId.value = null
 }
 
@@ -73,45 +83,47 @@ const openEdit = (addr) => {
     postalCode: addr.postalCode,
     country: addr.country,
     phone: addr.phone || '',
-    isDefault: addr.isDefault
+    isDefault: addr.isDefault,
   })
   modalOpen.value = true
 }
 
 const validate = () => {
-  Object.keys(errors).forEach(k => errors[k] = '')
+  Object.keys(errors).forEach((k) => ((errors)[k] = ''))
   if (!form.firstName.trim()) errors.firstName = 'Required'
-  if (!form.lastName.trim())  errors.lastName  = 'Required'
-  if (!form.address.trim())   errors.address   = 'Required'
-  if (!form.city.trim())      errors.city      = 'Required'
-  if (!form.state.trim())     errors.state     = 'Required'
+  if (!form.lastName.trim()) errors.lastName = 'Required'
+  if (!form.address.trim()) errors.address = 'Required'
+  if (!form.city.trim()) errors.city = 'Required'
+  if (!form.state.trim()) errors.state = 'Required'
   if (!form.postalCode.trim()) errors.postalCode = 'Required'
-  return Object.values(errors).every(e => !e)
+  return Object.values(errors).every((e) => !e)
 }
 
-const save = () => {
+const save = async () => {
   if (!validate()) return
+  saving.value = true
 
-  const data = { ...form }
-  if (editingId.value !== null) {
-    addresses.update(editingId.value, data)
-    if (data.isDefault) addresses.setDefault(editingId.value)
-  } else {
-    addresses.add(data)
-  }
-
-  modalOpen.value = false
-  resetForm()
-}
-
-const deleteAddress = (addr) => {
-  if (confirm(`Remove address "${addr.label}"?`)) {
-    addresses.remove(addr.id)
+  try {
+    const data = { ...form }
+    if (editingId.value) {
+      await addressesActions.update(editingId.value, data)
+    } else {
+      await addressesActions.add(data)
+    }
+    modalOpen.value = false
+    resetForm()
+  } finally {
+    saving.value = false
   }
 }
 
-const makeDefault = (addr) => {
-  addresses.setDefault(addr.id)
+const deleteAddress = async (addr) => {
+  if (!confirm(`Remove address "${addr.label}"?`)) return
+  await addressesActions.remove(addr.id)
+}
+
+const makeDefault = async (addr) => {
+  await addressesActions.setDefault(addr.id)
 }
 </script>
 
@@ -139,9 +151,22 @@ const makeDefault = (addr) => {
       </button>
     </div>
 
+    <!-- Loading -->
+    <div v-if="addresses.loading && addresses.isEmpty" class="grid gap-4 sm:grid-cols-2">
+      <div
+        v-for="i in 2"
+        :key="i"
+        class="animate-pulse rounded-2xl border border-[#E5E7EB] bg-white p-5 dark:border-[#2E3548] dark:bg-[#121621]"
+      >
+        <div class="h-8 w-8 rounded-lg bg-[#E5E7EB] dark:bg-[#1B202E]" />
+        <div class="mt-3 h-4 w-1/2 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+        <div class="mt-2 h-3 w-3/4 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+      </div>
+    </div>
+
     <!-- Empty -->
     <div
-      v-if="addresses.isEmpty"
+      v-else-if="addresses.isEmpty"
       class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] bg-white py-16 text-center dark:border-[#2E3548] dark:bg-[#121621]"
     >
       <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F3F4F6] dark:bg-[#1B202E]">
@@ -165,7 +190,6 @@ const makeDefault = (addr) => {
 
     <!-- Address grid -->
     <div v-else class="grid gap-4 sm:grid-cols-2">
-
       <div
         v-for="addr in addresses.addresses"
         :key="addr.id"
@@ -174,8 +198,6 @@ const makeDefault = (addr) => {
           ? 'border-[#2563EB] dark:border-[#3B82F6]'
           : 'border-[#E5E7EB] hover:border-[#CBD5E1] dark:border-[#2E3548] dark:hover:border-[#475569]'"
       >
-
-        <!-- Default badge -->
         <div
           v-if="addr.isDefault"
           class="absolute -top-2.5 left-4 rounded-full bg-[#2563EB] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white dark:bg-[#3B82F6]"
@@ -183,7 +205,6 @@ const makeDefault = (addr) => {
           Default
         </div>
 
-        <!-- Header -->
         <div class="mb-3 flex items-start justify-between">
           <div class="flex items-center gap-2">
             <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB]/10 text-[#2563EB] dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]">
@@ -196,7 +217,6 @@ const makeDefault = (addr) => {
             </p>
           </div>
 
-          <!-- Actions -->
           <div class="flex items-center gap-1">
             <button
               v-if="!addr.isDefault"
@@ -227,7 +247,6 @@ const makeDefault = (addr) => {
           </div>
         </div>
 
-        <!-- Address details -->
         <div class="space-y-0.5 text-[13px] text-[#475569] dark:text-[#94A3B8]">
           <p class="font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
             {{ addr.firstName }} {{ addr.lastName }}
@@ -240,7 +259,7 @@ const makeDefault = (addr) => {
       </div>
     </div>
 
-    <!-- ===== Modal ===== -->
+    <!-- Modal -->
     <Transition name="modal">
       <div
         v-if="modalOpen"
@@ -248,242 +267,218 @@ const makeDefault = (addr) => {
         role="dialog"
         aria-modal="true"
       >
-        <Transition name="backdrop" appear>
-          <div
-            v-if="modalOpen"
-            class="absolute inset-0 bg-black/50 backdrop-blur-sm dark:bg-black/70"
-            @click="modalOpen = false"
-          />
-        </Transition>
+        <div
+          class="absolute inset-0 bg-black/50 backdrop-blur-sm dark:bg-black/70"
+          @click="modalOpen = false"
+        />
 
-        <Transition name="panel" appear>
-          <div
-            v-if="modalOpen"
-            class="relative max-h-[90vh] w-full max-w-[560px] overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-[#121621]"
-          >
-            <!-- Header -->
-            <div class="sticky top-0 z-10 flex items-center justify-between border-b border-[#E5E7EB] bg-white p-5 dark:border-[#2E3548] dark:bg-[#121621]">
-              <h2 class="text-[17px] font-bold tracking-[-0.01em] text-[#0F172A] dark:text-[#EDF1F7]">
-                {{ editingId ? 'Edit address' : 'Add address' }}
-              </h2>
-              <button
-                type="button"
-                @click="modalOpen = false"
-                aria-label="Close"
-                class="rounded-lg p-2 text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
-              >
-                <X class="h-5 w-5" />
-              </button>
+        <div
+          class="relative max-h-[90vh] w-full max-w-[560px] overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-[#121621]"
+        >
+          <div class="sticky top-0 z-10 flex items-center justify-between border-b border-[#E5E7EB] bg-white p-5 dark:border-[#2E3548] dark:bg-[#121621]">
+            <h2 class="text-[17px] font-bold tracking-[-0.01em] text-[#0F172A] dark:text-[#EDF1F7]">
+              {{ editingId ? 'Edit address' : 'Add address' }}
+            </h2>
+            <button
+              type="button"
+              @click="modalOpen = false"
+              aria-label="Close"
+              class="rounded-lg p-2 text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
+            >
+              <X class="h-5 w-5" />
+            </button>
+          </div>
+
+          <form @submit.prevent="save" class="space-y-4 p-5">
+
+            <div>
+              <label class="mb-2 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                Label
+              </label>
+              <div class="flex gap-2">
+                <button
+                  v-for="l in labels"
+                  :key="l.value"
+                  type="button"
+                  @click="form.label = l.value"
+                  class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-[13px] font-medium transition"
+                  :class="form.label === l.value
+                    ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]'
+                    : 'border-[#E5E7EB] bg-white text-[#475569] hover:border-[#94A3B8] dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#94A3B8]'"
+                >
+                  <component :is="l.icon" class="h-3.5 w-3.5" />
+                  {{ l.value }}
+                </button>
+              </div>
             </div>
 
-            <!-- Form -->
-            <form @submit.prevent="save" class="space-y-4 p-5">
-
-              <!-- Label chips -->
-              <div>
-                <label class="mb-2 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                  Label
-                </label>
-                <div class="flex gap-2">
-                  <button
-                    v-for="l in labels"
-                    :key="l.value"
-                    type="button"
-                    @click="form.label = l.value"
-                    class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-[13px] font-medium transition"
-                    :class="form.label === l.value
-                      ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:border-[#3B82F6] dark:bg-[#3B82F6]/15 dark:text-[#60A5FA]'
-                      : 'border-[#E5E7EB] bg-white text-[#475569] hover:border-[#94A3B8] dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#94A3B8]'"
-                  >
-                    <component :is="l.icon" class="h-3.5 w-3.5" />
-                    {{ l.value }}
-                  </button>
-                </div>
-              </div>
-
-              <!-- Name row -->
-              <div class="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    First name
-                  </label>
-                  <input
-                    v-model="form.firstName"
-                    type="text"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
-                      errors.firstName
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="errors.firstName" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ errors.firstName }}
-                  </p>
-                </div>
-
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    Last name
-                  </label>
-                  <input
-                    v-model="form.lastName"
-                    type="text"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
-                      errors.lastName
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="errors.lastName" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ errors.lastName }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- Address -->
+            <div class="grid gap-3 sm:grid-cols-2">
               <div>
                 <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                  Street address
+                  First name
                 </label>
                 <input
-                  v-model="form.address"
+                  v-model="form.firstName"
                   type="text"
-                  placeholder="123 Main Street, Apt 4B"
                   :class="[
-                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
-                    errors.address
+                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
+                    errors.firstName
                       ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
                   ]"
                 />
-                <p v-if="errors.address" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                  {{ errors.address }}
+                <p v-if="errors.firstName" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
+                  {{ errors.firstName }}
                 </p>
               </div>
 
-              <!-- City / State / Postal -->
-              <div class="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    City
-                  </label>
-                  <input
-                    v-model="form.city"
-                    type="text"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
-                      errors.city
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="errors.city" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ errors.city }}
-                  </p>
-                </div>
-
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    State
-                  </label>
-                  <input
-                    v-model="form.state"
-                    type="text"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
-                      errors.state
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="errors.state" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ errors.state }}
-                  </p>
-                </div>
-
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    Postal code
-                  </label>
-                  <input
-                    v-model="form.postalCode"
-                    type="text"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
-                      errors.postalCode
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="errors.postalCode" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ errors.postalCode }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- Phone -->
               <div>
                 <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                  Phone (optional)
+                  Last name
                 </label>
                 <input
-                  v-model="form.phone"
-                  type="tel"
-                  placeholder="+234 800 000 0000"
-                  class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+                  v-model="form.lastName"
+                  type="text"
+                  :class="[
+                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
+                    errors.lastName
+                      ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
+                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
+                  ]"
                 />
+                <p v-if="errors.lastName" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
+                  {{ errors.lastName }}
+                </p>
               </div>
+            </div>
 
-              <!-- Default toggle -->
-              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E5E7EB] p-3 text-[13px] dark:border-[#2E3548]">
-                <input
-                  type="checkbox"
-                  v-model="form.isDefault"
-                  class="h-4 w-4 rounded border-[#CBD5E1] text-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#475569] dark:bg-[#1B202E]"
-                />
-                <span class="font-medium text-[#0F172A] dark:text-[#EDF1F7]">
-                  Set as default address
-                </span>
+            <div>
+              <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                Street address
               </label>
+              <input
+                v-model="form.address"
+                type="text"
+                placeholder="123 Main Street, Apt 4B"
+                :class="[
+                  'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
+                  errors.address
+                    ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
+                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
+                ]"
+              />
+              <p v-if="errors.address" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
+                {{ errors.address }}
+              </p>
+            </div>
 
-              <!-- Footer -->
-              <div class="flex justify-end gap-2 border-t border-[#F3F4F6] pt-5 dark:border-[#1B202E]">
-                <button
-                  type="button"
-                  @click="modalOpen = false"
-                  class="inline-flex h-10 items-center rounded-lg border border-[#E5E7EB] bg-white px-5 text-[13px] font-semibold text-[#0F172A] transition hover:border-[#94A3B8] dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#64748B]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  class="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-5 text-[13px] font-semibold text-white transition hover:bg-[#1D4ED8] active:scale-[0.98] dark:bg-[#3B82F6] dark:hover:bg-[#60A5FA]"
-                >
-                  <Check class="h-4 w-4" />
-                  {{ editingId ? 'Save changes' : 'Add address' }}
-                </button>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                  City
+                </label>
+                <input
+                  v-model="form.city"
+                  type="text"
+                  :class="[
+                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
+                    errors.city
+                      ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
+                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
+                  ]"
+                />
+                <p v-if="errors.city" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
+                  {{ errors.city }}
+                </p>
               </div>
-            </form>
-          </div>
-        </Transition>
+
+              <div>
+                <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                  State
+                </label>
+                <input
+                  v-model="form.state"
+                  type="text"
+                  :class="[
+                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
+                    errors.state
+                      ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
+                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
+                  ]"
+                />
+                <p v-if="errors.state" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
+                  {{ errors.state }}
+                </p>
+              </div>
+
+              <div>
+                <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                  Postal code
+                </label>
+                <input
+                  v-model="form.postalCode"
+                  type="text"
+                  :class="[
+                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7]',
+                    errors.postalCode
+                      ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
+                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
+                  ]"
+                />
+                <p v-if="errors.postalCode" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
+                  {{ errors.postalCode }}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                Phone (optional)
+              </label>
+              <input
+                v-model="form.phone"
+                type="tel"
+                placeholder="+234 800 000 0000"
+                class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+              />
+            </div>
+
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E5E7EB] p-3 text-[13px] dark:border-[#2E3548]">
+              <input
+                type="checkbox"
+                v-model="form.isDefault"
+                class="h-4 w-4 rounded border-[#CBD5E1] text-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#475569] dark:bg-[#1B202E]"
+              />
+              <span class="font-medium text-[#0F172A] dark:text-[#EDF1F7]">
+                Set as default address
+              </span>
+            </label>
+
+            <div class="flex justify-end gap-2 border-t border-[#F3F4F6] pt-5 dark:border-[#1B202E]">
+              <button
+                type="button"
+                @click="modalOpen = false"
+                class="inline-flex h-10 items-center rounded-lg border border-[#E5E7EB] bg-white px-5 text-[13px] font-semibold text-[#0F172A] transition hover:border-[#94A3B8] dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#64748B]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                :disabled="saving"
+                class="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-5 text-[13px] font-semibold text-white transition hover:bg-[#1D4ED8] active:scale-[0.98] disabled:opacity-70 dark:bg-[#3B82F6] dark:hover:bg-[#60A5FA]"
+              >
+                <Check class="h-4 w-4" />
+                {{ saving ? 'Saving…' : editingId ? 'Save changes' : 'Add address' }}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </Transition>
   </div>
 </template>
 
 <style scoped>
-.modal-enter-active,
-.modal-leave-active { transition: none; }
-
-.backdrop-enter-active { transition: opacity 0.2s ease-out; }
-.backdrop-leave-active { transition: opacity 0.15s ease-in; }
-.backdrop-enter-from,
-.backdrop-leave-to { opacity: 0; }
-
-.panel-enter-active { transition: opacity 0.25s ease, transform 0.25s ease; }
-.panel-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
-.panel-enter-from,
-.panel-leave-to { opacity: 0; transform: scale(0.95) translateY(8px); }
+.modal-enter-active, .modal-leave-active { transition: opacity 0.2s ease; }
+.modal-enter-from, .modal-leave-to { opacity: 0; }
 </style>

@@ -74,21 +74,20 @@
   
               <UiThemeToggle />
   
-              <!-- Account: logged out -->
+              <!-- Logged out -->
               <NuxtLink
                 v-if="!auth.isAuthenticated"
                 to="/login"
                 class="group flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[#475569] transition
                       hover:bg-[#2563EB]/10 hover:text-[#2563EB]
                       dark:text-[#94A3B8] dark:hover:bg-[#3B82F6]/15 dark:hover:text-[#60A5FA]"
-                active-class="!text-[#2563EB] dark:!text-[#60A5FA]"
               >
                 <UserRound class="h-5 w-5 transition group-hover:-translate-y-0.5" />
                 <span class="text-[11px] font-medium">Sign in</span>
               </NuxtLink>
 
-              <!-- Account: logged in — dropdown -->
-              <div v-else class="relative">
+              <!-- Logged in -->
+              <div v-else class="relative" id="account-menu">
                 <button
                   @click="accountMenu = !accountMenu"
                   class="group flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[#2563EB] transition hover:bg-[#2563EB]/10 dark:text-[#60A5FA] dark:hover:bg-[#3B82F6]/15"
@@ -99,7 +98,6 @@
                   <span class="text-[11px] font-medium">{{ auth.user?.name?.split(' ')[0] || 'Account' }}</span>
                 </button>
 
-                <!-- Dropdown -->
                 <Transition
                   enter-active-class="transition duration-150 ease-out"
                   enter-from-class="scale-95 opacity-0 -translate-y-1"
@@ -122,7 +120,7 @@
                     <NuxtLink
                       to="/account"
                       @click="accountMenu = false"
-                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] dark:text-[#94A3B8] dark:hover:bg-[#1B202E]"
                     >
                       <UserRound class="h-4 w-4" />
                       My account
@@ -131,10 +129,19 @@
                     <NuxtLink
                       to="/account/orders"
                       @click="accountMenu = false"
-                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#1B202E] dark:hover:text-[#EDF1F7]"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] dark:text-[#94A3B8] dark:hover:bg-[#1B202E]"
                     >
                       <Package class="h-4 w-4" />
                       My orders
+                    </NuxtLink>
+
+                    <NuxtLink
+                      to="/account/wallet"
+                      @click="accountMenu = false"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#475569] transition hover:bg-[#F3F4F6] dark:text-[#94A3B8] dark:hover:bg-[#1B202E]"
+                    >
+                      <Wallet class="h-4 w-4" />
+                      Wallet
                     </NuxtLink>
 
                     <div class="my-1 h-px bg-[#F3F4F6] dark:bg-[#1B202E]" />
@@ -195,7 +202,7 @@
           <div class="flex h-12 items-center gap-6 border-t border-[#E5E7EB] dark:border-[#2E3548]">
   
             <NuxtLink
-              to="/categories"
+              to="/category"
               class="flex h-9 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-semibold text-white
                      shadow-sm transition hover:bg-[#1D4ED8] active:scale-[0.98]
                      dark:bg-[#3B82F6] dark:hover:bg-[#60A5FA]"
@@ -722,171 +729,228 @@
 
           <!-- ============ CART DRAWER ============ -->
         <CartDrawer />
-   
+
+
+        <ToastContainer />
     </div>
   </template>
-  
   <script setup>
-  import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+  import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
   import {
     Search, UserRound, ShoppingCart, Heart, Menu, X, ChevronRight,
     Headphones, BookOpen, Laptop, Shirt, House, Sparkles, Dumbbell,
-    Baby, Car, Gamepad2, Stethoscope, Package, ClipboardList,LogOut
+    Baby, Car, Gamepad2, Stethoscope, Package, ClipboardList, LogOut,
+    Mail, ArrowRight, Facebook, Instagram, Twitter, Youtube,
   } from 'lucide-vue-next'
+  
+  // ─── Explicit imports ──────────────────────────────────
+  import { useRoute, useRouter } from 'vue-router'
   import { useCartStore } from '@/stores/cart'
   import { useWishlistStore } from '@/stores/wishlist'
-  import { useRouter } from 'vue-router'
   import { useAuthStore } from '@/stores/auth'
-  import { useLanguage } from '@/composables/utils/useLanguage'
+  import { useCategoriesStore } from '@/stores/categories'
+  import { useAuthActions } from '@/composables/actions/auth'
+  import { useCartActions } from '@/composables/actions/cart'
+  import { useWishlistActions } from '@/composables/actions/wishlist'
+  import { useCategoriesActions } from '@/composables/actions/categories'
+  import { useWalletActions } from '@/composables/actions/wallet'
   
+  // ─── Refs ──────────────────────────────────────────────
   const route = useRoute()
-  const menuOpen = ref(false)
-  const searchQuery = ref('')
+  const router = useRouter()
   const cart = useCartStore()
-  // TODO: replace with your Pinia cart store
-  const cartCount = ref(3)
   const wishlist = useWishlistStore()
   const auth = useAuthStore()
-const accountMenu = ref(false)
-const router = useRouter()
-const handleLogout = () => {
-  auth.logout()
-  accountMenu.value = false
-  navigateTo('/')
-}
-
-// Close on outside click
-const handleAccountOutside = (e) => {
-  const menu = document.getElementById('account-menu')
-  if (menu && !menu.contains(e.target)) accountMenu.value = false
-}
-onMounted(() => document.addEventListener('click', handleAccountOutside))
-onBeforeUnmount(() => document.removeEventListener('click', handleAccountOutside))
+  const categoriesStore = useCategoriesStore()
+  const authActions = useAuthActions()
+  const cartActions = useCartActions()
+  const wishlistActions = useWishlistActions()
+  const categoriesActions = useCategoriesActions()
   
-  const categories = [
-    { name: 'Electronics',            icon: Laptop,     slug: 'electronics' },
-    { name: 'Fashion',                icon: Shirt,      slug: 'fashion' },
-    { name: 'Home & Living',          icon: House,      slug: 'home-living' },
-    { name: 'Beauty & Personal Care', icon: Sparkles,   slug: 'beauty' },
-    { name: 'Sports & Outdoors',      icon: Dumbbell,   slug: 'sports' },
-    { name: 'Toys & Games',           icon: Gamepad2,   slug: 'toys' },
-    { name: 'Automotive',             icon: Car,        slug: 'automotive' },
-    { name: 'Books & Stationery',     icon: BookOpen,   slug: 'books' },
-    { name: 'Health & Wellness',      icon: Stethoscope, slug: 'health' },
-    { name: "Kids' Fashion",          icon: Baby,       slug: 'kids-fashion' }
+  // ─── Local state ───────────────────────────────────────
+  const menuOpen = ref(false)
+  const searchQuery = ref('')
+  const accountMenu = ref(false)
+  const email = ref('')
+  const currentYear = new Date().getFullYear()
+  
+  // ─── Icon map ──────────────────────────────────────────
+  const iconMap = {
+    laptop: Laptop, electronics: Laptop,
+    shirt: Shirt, fashion: Shirt,
+    house: House, 'home-living': House, home: House,
+    sparkles: Sparkles, beauty: Sparkles,
+    dumbbell: Dumbbell, sports: Dumbbell,
+    gamepad: Gamepad2, toys: Gamepad2,
+    car: Car, automotive: Car,
+    book: BookOpen, books: BookOpen,
+    stethoscope: Stethoscope, health: Stethoscope,
+    baby: Baby, 'kids-fashion': Baby,
+  }
+  const getIcon = (name) =>
+    iconMap[name?.toLowerCase()] || iconMap[name?.toLowerCase().replace('-', '')] || Package
+  
+  const categories = computed(() =>
+    categoriesStore.categories.map((c) => ({
+      ...c,
+      icon: getIcon(c.icon),
+    }))
+  )
+  
+  // ─── Static nav ────────────────────────────────────────
+  const mainLinks = [
+    { name: 'Home',         to: '/' },
+    { name: 'Shop',         to: '/shop' },
+    { name: 'Deals',        to: '/deals' },
+    { name: 'New Arrivals', to: '/new-arrivals' },
+    { name: 'Best Sellers', to: '/best-sellers' },
+    { name: 'Track Order',  to: '/track-order' },
+    { name: 'Contact Us',   to: '/contact' },
   ]
-  
-  const { t } = useLanguage()
-
-const mainLinks = computed(() => [
-  { name: t('nav.home'),         to: '/' },
-  { name: t('nav.shop'),         to: '/shop' },
-  { name: t('nav.deals'),        to: '/deals' },
-  { name: t('nav.newArrivals'),  to: '/new-arrivals' },
-  { name: t('nav.bestSellers'),  to: '/best-sellers' },
-  { name: t('nav.trackOrder'),   to: '/track-order' },
-  { name: t('nav.contact'),      to: '/contact' }
-])
   
   const accountLinks = [
     { name: 'My Account',     to: '/account',      icon: UserRound },
     { name: 'My Wishlist',    to: '/wishlist',     icon: Heart },
     { name: 'Shopping Cart',  to: '/cart',         icon: ShoppingCart },
     { name: 'Track My Order', to: '/track-order',  icon: Package },
-    { name: 'My Orders',      to: '/orders',       icon: ClipboardList }
+    { name: 'My Orders',      to: '/orders',       icon: ClipboardList },
   ]
-  // ---- Footer data ----
-const email = ref('')
-const currentYear = new Date().getFullYear()
-
-const subscribe = () => {
-  if (!email.value) return
-  // TODO: wire to your newsletter API
-  console.log('subscribe:', email.value)
-  email.value = ''
-  // Optional toast: useToast().success('Subscribed!')
-}
-
-const footerLinks = [
-  {
-    title: 'Shop',
-    links: [
-      { name: 'All Products',  to: '/shop' },
-      { name: 'Categories',    to: '/category' },
-      { name: 'Deals',         to: '/deals' },
-      { name: 'New Arrivals',  to: '/new-arrivals' },
-      { name: 'Best Sellers',  to: '/best-sellers' }
-    ]
-  },
-  {
-    title: 'Help',
-    links: [
-      { name: 'Contact Us',       to: '/contact' },
-      { name: 'Track Order',      to: '/track-order' },
-      { name: 'Shipping & Returns', to: '/shipping' },
-      { name: 'FAQ',              to: '/faq' },
-      { name: 'Size Guide',       to: '/size-guide' }
-    ]
-  },
-  {
-    title: 'Company',
-    links: [
-      { name: 'About Us',     to: '/about' },
-      { name: 'Careers',      to: '/careers' },
-      { name: 'Sell on e.mox', to: '/sell' },
-      // { name: 'Blog',         to: '/blog' }
-    ]
-  }
-]
-
-const legalLinks = [
-  { name: 'Privacy Policy',  to: '/privacy' },
-  { name: 'Terms of Service', to: '/terms' },
-  { name: 'Cookie Policy',   to: '/cookies' },
-  { name: 'Impressum',       to: '/impressum' }
-]
-
-// Payment method labels — swap for your real ones (Twint, PostFinance, Stripe...)
-const payments = ['Visa', 'Mastercard', 'PayPal', 'Apple Pay']
   
+  const footerLinks = [
+    {
+      title: 'Shop',
+      links: [
+        { name: 'All Products',  to: '/shop' },
+        { name: 'Categories',    to: '/category' },
+        { name: 'Deals',         to: '/deals' },
+        { name: 'New Arrivals',  to: '/new-arrivals' },
+        { name: 'Best Sellers',  to: '/best-sellers' },
+      ],
+    },
+    {
+      title: 'Help',
+      links: [
+        { name: 'Contact Us',         to: '/contact' },
+        { name: 'Track Order',        to: '/track-order' },
+        { name: 'Shipping & Returns', to: '/shipping' },
+        { name: 'FAQ',                to: '/faq' },
+        { name: 'Size Guide',         to: '/size-guide' },
+      ],
+    },
+    {
+      title: 'Company',
+      links: [
+        { name: 'About Us',      to: '/about' },
+        { name: 'Careers',       to: '/careers' },
+        { name: 'Sell on e.mox', to: '/sell' },
+      ],
+    },
+  ]
+  
+  const legalLinks = [
+    { name: 'Privacy Policy',   to: '/privacy' },
+    { name: 'Terms of Service', to: '/terms' },
+    { name: 'Cookie Policy',    to: '/cookies' },
+    { name: 'Impressum',        to: '/impressum' },
+  ]
+  
+  const payments = ['Visa', 'Mastercard', 'PayPal', 'Apple Pay']
+  
+  const socials = [
+    { name: 'Facebook',  href: '#', icon: Facebook },
+    { name: 'Instagram', href: '#', icon: Instagram },
+    { name: 'Twitter',   href: '#', icon: Twitter },
+    { name: 'YouTube',   href: '#', icon: Youtube },
+  ]
+  
+  // ─── Handlers ──────────────────────────────────────────
   const searchProducts = () => {
     const q = searchQuery.value.trim()
     if (!q) return
-
+  
     navigateTo({
       path: '/search',
-      query: { q }
+      query: { q },
     })
-
-    // Close mobile drawer if open
+  
     menuOpen.value = false
   }
   
-  // Body scroll lock while drawer is open
+  const handleLogout = async () => {
+    accountMenu.value = false
+    await authActions.logout()
+  }
+  
+  const subscribe = () => {
+    if (!email.value) return
+    console.log('subscribe:', email.value)
+    email.value = ''
+  }
+  
+  // ─── Lifecycle ─────────────────────────────────────────
+  onMounted(async () => {
+    // Hydrate categories (cached — skips if fresh)
+    categoriesActions.fetchCategories().catch(() => {})
+  
+    // Hydrate auth
+    if (auth.token && !auth.user) {
+      authActions.fetchCurrentUser().catch(() => {})
+    }
+  
+    // Hydrate cart + wishlist if logged in
+    if (auth.token) {
+      cartActions.fetchCart().catch(() => {})
+      wishlistActions.fetchWishlist().catch(() => {})
+    }
+  
+    // Re-hydrate on auth change
+    watch(() => auth.isAuthenticated, (isAuth) => {
+      if (isAuth) {
+        cartActions.fetchCart().catch(() => {})
+        wishlistActions.fetchWishlist().catch(() => {})
+      } else {
+        cart.reset()
+        wishlist.reset()
+      }
+    })
+  
+    document.addEventListener('click', handleAccountOutside)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', focusSearch)
+  })
+  
+  onBeforeUnmount(() => {
+    document.removeEventListener('click', handleAccountOutside)
+    document.removeEventListener('keydown', onKey)
+    window.removeEventListener('keydown', focusSearch)
+  })
+  
+  // ─── Other watchers ────────────────────────────────────
   watch(menuOpen, (open) => {
     if (typeof document === 'undefined') return
     document.body.style.overflow = open ? 'hidden' : ''
   })
   
-  // Auto-close drawer when the route changes
   watch(() => route.fullPath, () => {
     menuOpen.value = false
   })
   
-  // Esc closes drawer
-  const onKey = (e) => { if (e.key === 'Escape') menuOpen.value = false }
-  onMounted(() => document.addEventListener('keydown', onKey))
-  onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+  // ─── Event handlers ────────────────────────────────────
+  const handleAccountOutside = (e) => {
+    const el = document.getElementById('account-menu')
+    if (el && !el.contains(e.target )) accountMenu.value = false
+  }
   
-  // Cmd/Ctrl+K focuses search
+  const onKey = (e) => {
+    if (e.key === 'Escape') menuOpen.value = false
+  }
+  
   const focusSearch = (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
       document.querySelector('input[type="search"]')?.focus()
     }
   }
-  onMounted(() => window.addEventListener('keydown', focusSearch))
-  onBeforeUnmount(() => window.removeEventListener('keydown', focusSearch))
   </script>
   
   <style scoped>

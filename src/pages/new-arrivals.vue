@@ -5,7 +5,7 @@ import { PRODUCTS } from '@/composables/utils/products'
 
 const newArrivals = computed(() =>
   PRODUCTS
-    .filter(p => p.isNew)
+    .filter(p => p.isLatest)
     .sort((a, b) => b.id - a.id)
 )
 </script>

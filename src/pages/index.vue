@@ -1,6 +1,94 @@
+<script setup>
+import { computed, onMounted } from 'vue'
+import {
+  Truck, ShieldCheck, RefreshCw, Headphones, ArrowRight,
+  Laptop, Shirt, House, Sparkles, Dumbbell, Gamepad2, Car, BookOpen,
+} from 'lucide-vue-next'
+
+// ─── Explicit imports ──────────────────────────────────
+import { useProductsStore } from '@/stores/products'
+import { useProductsActions } from '@/composables/actions/products'
+import { useCategoriesStore } from '@/stores/categories'
+import { useCategoriesActions } from '@/composables/actions/categories'
+import { useCartActions } from '~/composables/actions/cart'
+import { useWishlistStore } from '@/stores/wishlist'
+import { useWishlistActions } from '@/composables/actions/wishlist'
+import { useAuthStore } from '@/stores/auth'
+
+// ─── Stores & actions ──────────────────────────────────
+const products = useProductsStore()
+const productsActions = useProductsActions()
+const categoriesStore = useCategoriesStore()
+const categoriesActions = useCategoriesActions()
+const cartActions = useCartActions()
+const wishlist = useWishlistStore()
+const wishlistActions = useWishlistActions()
+const auth = useAuthStore()
+
+// ─── Benefits (static) ─────────────────────────────────
+const benefits = [
+  { title: 'Free Shipping',    description: 'On orders over ₦50,000',  icon: Truck },
+  { title: 'Secure Payments',  description: '100% protected checkout', icon: ShieldCheck },
+  { title: 'Easy Returns',     description: '7-day return policy',      icon: RefreshCw },
+  { title: '24/7 Support',     description: 'Always here to help',      icon: Headphones },
+]
+
+// ─── Icon map ──────────────────────────────────────────
+const iconMap = {
+  laptop: Laptop, electronics: Laptop,
+  shirt: Shirt, fashion: Shirt,
+  house: House, 'home-living': House, home: House,
+  sparkles: Sparkles, beauty: Sparkles,
+  dumbbell: Dumbbell, sports: Dumbbell,
+  gamepad: Gamepad2, toys: Gamepad2,
+  car: Car, automotive: Car,
+  book: BookOpen, books: BookOpen,
+}
+const getIcon = (name) => iconMap[name?.toLowerCase()] || Laptop
+
+// ─── Categories (cached) ───────────────────────────────
+const categories = computed(() =>
+  categoriesStore.categories.slice(0, 8).map((c) => ({
+    ...c,
+    icon: getIcon(c.icon),
+  }))
+)
+const categoriesLoading = computed(() => categoriesStore.loading)
+
+// ─── Best sellers (cached) ─────────────────────────────
+const bestSellers = computed(() =>
+  products.items.filter((p) => p.isBestSeller).slice(0, 5)
+)
+const bestSellersLoading = computed(() => products.loading)
+
+// ─── Hydrate on mount ──────────────────────────────────
+onMounted(async () => {
+  // Fetch categories (will skip if cached + fresh)
+  await Promise.all([
+    categoriesActions.fetchCategories(),
+    productsActions.fetchProducts({ isBestSeller: true, limit: 5, sort: 'rating' }),
+  ])
+
+  // Hydrate wishlist if logged in
+  if (auth.token) {
+    await wishlistActions.fetchWishlist().catch(() => {})
+  }
+})
+
+// ─── Handlers ──────────────────────────────────────────
+const onAddToCart = async (product) => {
+  await cartActions.add(product, 1)
+}
+
+const onToggleWishlist = async (product) => {
+  await wishlistActions.toggle(product)
+}
+
+const isWishlisted = (product) => wishlist.has(product.id)
+</script>
 
 <template>
-  <div class=" bg-[#F7F8FA] dark:bg-[#080B14]">
+  <div class="bg-[#F7F8FA] dark:bg-[#080B14]">
 
     <!-- ============ HERO ============ -->
     <section class="px-4 pt-5 sm:px-6 lg:px-8 lg:pt-7">
@@ -37,7 +125,7 @@
               Shop Now
               <ArrowRight class="h-4 w-4 transition group-hover:translate-x-0.5" />
             </NuxtLink>
-            <NuxtLink to="/categories" class="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:border-white/60 hover:bg-white/10 active:scale-[0.98]">
+            <NuxtLink to="/category" class="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:border-white/60 hover:bg-white/10 active:scale-[0.98]">
               Explore Categories
             </NuxtLink>
           </div>
@@ -84,15 +172,47 @@
       <UiSectionHeader
         title="Shop by Category"
         subtitle="Find exactly what you're looking for"
-        view-all-to="/categories"
+        view-all-to="/category"
       />
 
-      <div class="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 scrollbar-hide sm:gap-4 lg:grid lg:grid-cols-8 lg:gap-5 lg:overflow-visible lg:pb-0">
+      <!-- Loading skeleton -->
+      <div
+        v-if="categoriesLoading"
+        class="flex gap-3 overflow-x-auto pb-3 sm:gap-4 lg:grid lg:grid-cols-8 lg:gap-5 lg:pb-0"
+      >
+        <div
+          v-for="i in 8"
+          :key="i"
+          class="w-[110px] shrink-0 sm:w-[130px] lg:w-full"
+        >
+          <div class="aspect-square animate-pulse rounded-2xl bg-[#E5E7EB] dark:bg-[#1B202E]" />
+          <div class="mx-auto mt-2.5 h-3 w-2/3 animate-pulse rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+        </div>
+      </div>
+
+      <!-- Categories list -->
+      <div
+        v-else-if="categories.length > 0"
+        class="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 scrollbar-hide sm:gap-4 lg:grid lg:grid-cols-8 lg:gap-5 lg:overflow-visible lg:pb-0"
+      >
         <CategoryCard
           v-for="category in categories"
-          :key="category.name"
+          :key="category.slug"
           :category="category"
         />
+      </div>
+
+      <!-- Empty -->
+      <div
+        v-else
+        class="rounded-2xl border border-dashed border-[#E5E7EB] bg-white py-12 text-center dark:border-[#2E3548] dark:bg-[#121621]"
+      >
+        <p class="text-[14px] font-medium text-[#0F172A] dark:text-[#EDF1F7]">
+          No categories available yet
+        </p>
+        <p class="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+          Check back soon
+        </p>
       </div>
     </section>
 
@@ -104,7 +224,30 @@
         view-all-to="/best-sellers"
       />
 
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-5">
+      <!-- Loading skeleton -->
+      <div
+        v-if="bestSellersLoading"
+        class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-5"
+      >
+        <div
+          v-for="i in 5"
+          :key="i"
+          class="flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white dark:border-[#2E3548] dark:bg-[#121621]"
+        >
+          <div class="aspect-square animate-pulse bg-[#F3F4F6] dark:bg-[#1B202E]" />
+          <div class="space-y-2 p-3 sm:p-4">
+            <div class="h-3 w-4/5 animate-pulse rounded bg-[#F3F4F6] dark:bg-[#1B202E]" />
+            <div class="h-3 w-3/5 animate-pulse rounded bg-[#F3F4F6] dark:bg-[#1B202E]" />
+            <div class="h-4 w-1/2 animate-pulse rounded bg-[#F3F4F6] dark:bg-[#1B202E]" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Products -->
+      <div
+        v-else-if="bestSellers.length > 0"
+        class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-5"
+      >
         <ProductCard
           v-for="product in bestSellers"
           :key="product.id"
@@ -114,56 +257,23 @@
           @toggle-wishlist="onToggleWishlist"
         />
       </div>
+
+      <!-- Empty -->
+      <div
+        v-else
+        class="rounded-2xl border border-dashed border-[#E5E7EB] bg-white py-16 text-center dark:border-[#2E3548] dark:bg-[#121621]"
+      >
+        <p class="text-[14px] font-medium text-[#0F172A] dark:text-[#EDF1F7]">
+          No best sellers yet
+        </p>
+        <p class="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+          Check back soon for popular products
+        </p>
+      </div>
     </section>
 
   </div>
 </template>
-
-<script setup>
-import {
-  Truck, ShieldCheck, RefreshCw, Headphones, ArrowRight,
-  Laptop, Shirt, House, Sparkles, Dumbbell, Gamepad2,
-  Car, BookOpen
-} from 'lucide-vue-next'
-
-const benefits = [
-  { title: 'Free Shipping',    description: 'On orders over ₦50,000',  icon: Truck },
-  { title: 'Secure Payments',  description: '100% protected checkout', icon: ShieldCheck },
-  { title: 'Easy Returns',     description: '7-day return policy',      icon: RefreshCw },
-  { title: '24/7 Support',     description: 'Always here to help',      icon: Headphones }
-]
-
-const categories = [
-  { name: 'Electronics',   icon: Laptop,   image: '/electronics.png' },
-  { name: 'Fashion',       icon: Shirt,    image: '/fashion.png' },
-//   { name: 'Home & Living', icon: House,    image: '/home.jpg' },
-//   { name: 'Beauty',        icon: Sparkles, image: '/beauty.jpg' },
-  { name: 'Sports',        icon: Dumbbell, image: '/sports-outdoors.jpg' },
-//   { name: 'Toys & Games',  icon: Gamepad2, image: '/toys.jpg' },
-//   { name: 'Automotive',    icon: Car,      image: '/automotive.jpg' },
-//   { name: 'Books',         icon: BookOpen, image: '/books.jpg' }
-]
-
-const bestSellers = [
-  { id: 1, name: 'Wireless Bluetooth Earbuds', price: 42500,  oldPrice: 55000,  rating: 4.8, reviews: 120, image: '/images/products/earbuds.jpg',  badge: 'Best Seller' },
-  { id: 2, name: 'Smart Watch Series 8',       price: 65000,  oldPrice: 80000,  rating: 4.7, reviews: 89,  image: '/images/products/watch.jpg',    badge: 'Popular' },
-  { id: 3, name: 'Laptop Backpack',            price: 35000,  oldPrice: 45000,  rating: 4.6, reviews: 64,  image: '/images/products/backpack.jpg', badge: '' },
-  { id: 4, name: 'Premium Running Shoes',      price: 48000,  oldPrice: 60000,  rating: 4.9, reviews: 156, image: '/images/products/shoes.jpg',    badge: 'Hot' },
-  { id: 5, name: 'Digital Camera',             price: 185000, oldPrice: 220000, rating: 4.8, reviews: 45,  image: '/images/products/camera.jpg',   badge: '' }
-]
-
-// Optional: wire to stores
-// const cart = useCartStore()
-// const wishlist = useWishlistStore()
-// const onAddToCart = (p) => cart.add(p)
-// const onToggleWishlist = (p) => wishlist.toggle(p.id)
-// const isWishlisted = (p) => wishlist.has(p.id)
-
-const onAddToCart = (p) => console.log('add to cart:', p.id)
-const onToggleWishlist = (p) => console.log('toggle wishlist:', p.id)
-const isWishlisted = () => false
-</script>
-
 
 <style scoped>
 .scrollbar-hide {

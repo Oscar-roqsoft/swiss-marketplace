@@ -2,34 +2,46 @@
 import { ref, reactive, computed } from 'vue'
 import {
   User, Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft,
-  ShieldCheck, Package, Truck, Sparkles, Check
+  ShieldCheck, Package, Truck, Sparkles, Heart, AlertCircle,
 } from 'lucide-vue-next'
+import { useAuthActions } from '~/composables/actions/auth'
+ import { useRouter } from 'vue-router'
+    import { useAuthStore } from '@/stores/auth'
 
-definePageMeta({ layout: 'blank' })
+definePageMeta({
+  layout: 'blank',
+  middleware: 'guest',
+})
 
 const auth = useAuthStore()
+const actions = useAuthActions()
 
 const form = reactive({
   name: '',
   email: '',
   password: '',
   confirmPassword: '',
-  acceptTerms: false
+  acceptTerms: false,
+  referralCode: '',
 })
 
 const showPassword = ref(false)
 const showConfirm = ref(false)
-const touched = reactive({ name: false, email: false, password: false, confirmPassword: false })
+const touched = reactive({
+  name: false,
+  email: false,
+  password: false,
+  confirmPassword: false,
+})
 
 const errors = reactive({
   name: '',
   email: '',
   password: '',
   confirmPassword: '',
-  acceptTerms: ''
+  acceptTerms: '',
 })
 
-// Password strength
 const passwordStrength = computed(() => {
   const p = form.password
   if (!p) return { score: 0, label: '', color: '' }
@@ -40,16 +52,16 @@ const passwordStrength = computed(() => {
   if (/[^A-Za-z0-9]/.test(p)) score++
   const map = {
     0: { label: 'Too short', color: '#EF4444' },
-    1: { label: 'Weak',       color: '#EF4444' },
-    2: { label: 'Fair',       color: '#F59E0B' },
-    3: { label: 'Good',       color: '#10B981' },
-    4: { label: 'Strong',     color: '#10B981' }
+    1: { label: 'Weak', color: '#EF4444' },
+    2: { label: 'Fair', color: '#F59E0B' },
+    3: { label: 'Good', color: '#10B981' },
+    4: { label: 'Strong', color: '#10B981' },
   }
   return { score, ...map[score] }
 })
 
 const validate = () => {
-  Object.keys(errors).forEach(k => errors[k] = '')
+  Object.keys(errors).forEach((k) => (errors[k] = ''))
   touched.name = touched.email = touched.password = touched.confirmPassword = true
 
   if (!form.name.trim()) errors.name = 'Name is required'
@@ -66,33 +78,32 @@ const validate = () => {
 
   if (!form.acceptTerms) errors.acceptTerms = 'You must accept the terms'
 
-  return Object.values(errors).every(e => !e)
+  return Object.values(errors).every((e) => !e)
 }
 
 const submit = async () => {
   if (!validate()) return
-  try {
-    await auth.register({
-      name: form.name,
-      email: form.email,
-      password: form.password
-    })
-    await navigateTo('/')
-  } catch (e) {
-    // error in auth.error
+
+  const res = await actions.register({
+    name: form.name,
+    email: form.email,
+    password: form.password,
+    referralCode: form.referralCode || undefined,
+  })
+
+  if (res.success) {
+    await navigateTo({ path: '/verify-otp', query: { email: form.email } })
   }
 }
 </script>
 
 <template>
-  <div class="flex h-screen">
+  <div class="flex h-screen overflow-y-auto">
 
-    <!-- ===== LEFT: Form ===== -->
-    <div class="flex w-full overflow-y-auto flex-col justify-center px-5 py-10  pt-[120px] sm:px-8 lg:w-1/2 lg:px-16 xl:px-20">
-
+    <!-- LEFT: Form -->
+    <div class="flex w-full flex-col justify-center overflow-y-auto px-5 py-10 sm:px-8 lg:w-1/2 lg:px-16 xl:px-20">
       <div class="mx-auto w-full max-w-[420px]">
 
-        <!-- Back link -->
         <NuxtLink
           to="/"
           class="mb-8 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#64748B] transition hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#EDF1F7]"
@@ -101,14 +112,12 @@ const submit = async () => {
           Back to shop
         </NuxtLink>
 
-        <!-- Brand -->
         <NuxtLink to="/" aria-label="e.mox home">
           <span class="text-[28px] font-extrabold leading-none tracking-tight text-[#2563EB] dark:text-[#3B82F6]">
             e<span class="text-[#0F172A] dark:text-[#EDF1F7]">.</span>mox
           </span>
         </NuxtLink>
 
-        <!-- Heading -->
         <h1 class="mt-8 text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#0F172A] sm:text-[30px] dark:text-[#EDF1F7]">
           Create your account
         </h1>
@@ -119,12 +128,12 @@ const submit = async () => {
         <!-- Error banner -->
         <div
           v-if="auth.error"
-          class="mt-5 rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/5 px-4 py-3 text-[13px] text-[#EF4444] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]"
+          class="mt-5 flex items-start gap-2 rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/5 px-4 py-3 text-[13px] text-[#EF4444] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]"
         >
-          {{ auth.error }}
+          <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{{ auth.error }}</span>
         </div>
 
-        <!-- Form -->
         <form @submit.prevent="submit" class="mt-8 space-y-5">
 
           <!-- Name -->
@@ -145,7 +154,7 @@ const submit = async () => {
                   'h-11 w-full rounded-lg border bg-white pl-10 pr-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#121621] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
                   touched.name && errors.name
                     ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
                 ]"
               />
             </div>
@@ -172,7 +181,7 @@ const submit = async () => {
                   'h-11 w-full rounded-lg border bg-white pl-10 pr-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#121621] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
                   touched.email && errors.email
                     ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
                 ]"
               />
             </div>
@@ -199,7 +208,7 @@ const submit = async () => {
                   'h-11 w-full rounded-lg border bg-white pl-10 pr-11 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#121621] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
                   touched.password && errors.password
                     ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
                 ]"
               />
               <button
@@ -220,9 +229,7 @@ const submit = async () => {
                   v-for="i in 4"
                   :key="i"
                   class="h-1 flex-1 rounded-full transition"
-                  :class="i <= passwordStrength.score
-                    ? 'bg-current'
-                    : 'bg-[#E5E7EB] dark:bg-[#2E3548]'"
+                  :class="i <= passwordStrength.score ? 'bg-current' : 'bg-[#E5E7EB] dark:bg-[#2E3548]'"
                   :style="i <= passwordStrength.score ? { color: passwordStrength.color } : {}"
                 />
               </div>
@@ -254,7 +261,7 @@ const submit = async () => {
                   'h-11 w-full rounded-lg border bg-white pl-10 pr-11 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#121621] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
                   touched.confirmPassword && errors.confirmPassword
                     ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
+                    : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15',
                 ]"
               />
               <button
@@ -270,6 +277,20 @@ const submit = async () => {
             <p v-if="touched.confirmPassword && errors.confirmPassword" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
               {{ errors.confirmPassword }}
             </p>
+          </div>
+
+          <!-- Referral code (optional) -->
+          <div>
+            <label for="referralCode" class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+              Referral code <span class="font-normal text-[#94A3B8] dark:text-[#64748B]">(optional)</span>
+            </label>
+            <input
+              id="referralCode"
+              v-model="form.referralCode"
+              type="text"
+              placeholder="Enter if you have one"
+              class="h-11 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[14px] uppercase text-[#0F172A] outline-none transition placeholder:normal-case placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15"
+            />
           </div>
 
           <!-- Terms -->
@@ -303,7 +324,6 @@ const submit = async () => {
           </button>
         </form>
 
-        <!-- Sign in link -->
         <p class="mt-8 text-center text-[13px] text-[#64748B] dark:text-[#94A3B8]">
           Already have an account?
           <NuxtLink to="/login" class="font-semibold text-[#2563EB] transition hover:text-[#1D4ED8] dark:text-[#60A5FA] dark:hover:text-[#3B82F6]">
@@ -313,17 +333,15 @@ const submit = async () => {
       </div>
     </div>
 
-    <!-- ===== RIGHT: Visual (desktop only) ===== -->
+    <!-- RIGHT: Visual -->
     <div class="relative hidden overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#2563EB] lg:block lg:w-1/2 dark:from-[#0A1120] dark:via-[#0F2A5C] dark:to-[#1D4ED8]">
-
       <div class="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[#60A5FA]/30 blur-3xl" />
       <div class="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-[#3B82F6]/25 blur-3xl" />
 
       <div class="relative flex h-full flex-col items-center justify-center px-12 xl:px-20">
         <div class="max-w-md">
           <h2 class="text-[32px] font-bold leading-tight tracking-[-0.02em] text-white xl:text-[38px]">
-            Join the community.
-            <br />
+            Join the community.<br />
             <span class="bg-gradient-to-r from-[#93C5FD] to-[#DBEAFE] bg-clip-text text-transparent">
               Shop smarter.
             </span>
@@ -336,10 +354,10 @@ const submit = async () => {
           <ul class="mt-8 space-y-3.5">
             <li
               v-for="feature in [
-                { icon: Sparkles,   text: 'Early access to sales and new arrivals' },
-                { icon: Heart,      text: 'Save products to your wishlist' },
-                { icon: Package,    text: 'Track orders in real time' },
-                { icon: ShieldCheck, text: 'Faster checkout with saved details' }
+                { icon: Sparkles, text: 'Early access to sales and new arrivals' },
+                { icon: Heart, text: 'Save products to your wishlist' },
+                { icon: Package, text: 'Track orders in real time' },
+                { icon: ShieldCheck, text: 'Faster checkout with saved details' },
               ]"
               :key="feature.text"
               class="flex items-center gap-3 text-[14px] text-blue-50/90"

@@ -1,42 +1,64 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import {
-  Package, ChevronRight, Search, X, ArrowRight, SlidersHorizontal
+  Package, ChevronRight, Search, X, ArrowRight, SlidersHorizontal,
 } from 'lucide-vue-next'
+
+// ─── Explicit imports ──────────────────────────────────
+import { useOrdersStore } from '@/stores/orders'
+import { useOrdersActions } from '@/composables/actions/orders'
+import {useCurrency} from '@/composables/utils/useCurrency'
 
 definePageMeta({
   layout: 'account',
-  middleware: 'auth'
+  middleware: 'auth',
 })
 
 const orders = useOrdersStore()
+const ordersActions = useOrdersActions()
+const { formatPrice } = useCurrency()
+
+// ─── Local state ───────────────────────────────────────
 const search = ref('')
 const filterStatus = ref('all')
+
+// ─── Fetch on mount ────────────────────────────────────
+onMounted(async () => {
+  await ordersActions.fetchMyOrders()
+})
+
+// Re-fetch when status filter changes
+watch(filterStatus, async (status) => {
+  const query = status === 'all' ? {} : { status }
+  await ordersActions.fetchMyOrders(query, { force: true })
+})
+
+// ─── Filters ───────────────────────────────────────────
+const filters = [
+  { id: 'all',        label: 'All' },
+  { id: 'processing', label: 'Processing' },
+  { id: 'shipped',    label: 'Shipped' },
+  { id: 'delivered',  label: 'Delivered' },
+  { id: 'cancelled',  label: 'Cancelled' },
+]
 
 const statusConfig = {
   processing:         { label: 'Processing',       color: '#F59E0B' },
   shipped:            { label: 'Shipped',          color: '#2563EB' },
   'out-for-delivery': { label: 'Out for delivery', color: '#3B82F6' },
   delivered:          { label: 'Delivered',        color: '#10B981' },
-  cancelled:          { label: 'Cancelled',        color: '#EF4444' }
+  cancelled:          { label: 'Cancelled',        color: '#EF4444' },
 }
 
-const filters = [
-  { id: 'all',        label: 'All' },
-  { id: 'processing', label: 'Processing' },
-  { id: 'shipped',    label: 'Shipped' },
-  { id: 'delivered',  label: 'Delivered' },
-  { id: 'cancelled',  label: 'Cancelled' }
-]
-
+// ─── Client-side search filter ─────────────────────────
 const filtered = computed(() => {
   let list = orders.orders
-  if (filterStatus.value !== 'all') list = list.filter(o => o.status === filterStatus.value)
   if (search.value.trim()) {
     const q = search.value.toLowerCase()
-    list = list.filter(o =>
-      o.id.toLowerCase().includes(q) ||
-      o.items.some(i => i.name.toLowerCase().includes(q))
+    list = list.filter(
+      (o) =>
+        (o.orderNumber || o.id).toLowerCase().includes(q) ||
+        o.items.some((i) => i.name.toLowerCase().includes(q))
     )
   }
   return list
@@ -49,7 +71,7 @@ const formatDate = (iso) =>
 <template>
   <div>
 
-    <!-- ===== Header ===== -->
+    <!-- Header -->
     <div class="mb-6">
       <h1 class="text-[24px] font-bold tracking-[-0.02em] text-[#0F172A] dark:text-[#EDF1F7]">
         My orders
@@ -63,9 +85,8 @@ const formatDate = (iso) =>
       </p>
     </div>
 
-    <!-- ===== Toolbar ===== -->
+    <!-- Toolbar -->
     <div class="mb-4 space-y-3">
-      <!-- Search -->
       <div class="relative">
         <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8] dark:text-[#64748B]" />
         <input
@@ -84,7 +105,6 @@ const formatDate = (iso) =>
         </button>
       </div>
 
-      <!-- Filter chips -->
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8] dark:text-[#64748B]">
           <SlidersHorizontal class="h-3 w-3" />
@@ -105,9 +125,26 @@ const formatDate = (iso) =>
       </div>
     </div>
 
-    <!-- ===== Empty ===== -->
+    <!-- Loading skeleton -->
+    <div v-if="orders.loading && orders.isEmpty" class="space-y-3">
+      <div
+        v-for="i in 3"
+        :key="i"
+        class="animate-pulse rounded-2xl border border-[#E5E7EB] bg-white p-5 dark:border-[#2E3548] dark:bg-[#121621]"
+      >
+        <div class="flex items-center justify-between">
+          <div class="space-y-2">
+            <div class="h-3 w-32 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+            <div class="h-2.5 w-24 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+          </div>
+          <div class="h-6 w-20 rounded bg-[#E5E7EB] dark:bg-[#1B202E]" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty -->
     <div
-      v-if="filtered.length === 0"
+      v-else-if="filtered.length === 0"
       class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] bg-white py-16 text-center dark:border-[#2E3548] dark:bg-[#121621]"
     >
       <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F3F4F6] dark:bg-[#1B202E]">
@@ -117,7 +154,10 @@ const formatDate = (iso) =>
         {{ search || filterStatus !== 'all' ? 'No matching orders' : 'No orders yet' }}
       </p>
       <p class="mt-1 max-w-sm text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-        {{ search || filterStatus !== 'all' ? 'Try adjusting your search or filters' : 'Place your first order to see it here' }}
+        {{ search || filterStatus !== 'all'
+          ? 'Try adjusting your search or filters'
+          : 'Place your first order to see it here'
+        }}
       </p>
       <button
         v-if="search || filterStatus !== 'all'"
@@ -137,11 +177,8 @@ const formatDate = (iso) =>
       </NuxtLink>
     </div>
 
-    <!-- ===== Orders list (scrollable) ===== -->
-    <div
-      v-else
-      class="max-h-[calc(100vh-360px)] overflow-y-auto scrollbar-thin"
-    >
+    <!-- Orders list -->
+    <div v-else class="max-h-[calc(100vh-360px)] overflow-y-auto scrollbar-thin">
       <div class="space-y-3 pb-4">
         <NuxtLink
           v-for="order in filtered"
@@ -149,23 +186,20 @@ const formatDate = (iso) =>
           :to="`/account/orders/${order.id}`"
           class="group block rounded-2xl border border-[#E5E7EB] bg-white p-5 transition hover:border-[#CBD5E1] hover:shadow-sm dark:border-[#2E3548] dark:bg-[#121621] dark:hover:border-[#475569]"
         >
-
-          <!-- Top row: ID + status + total -->
           <div class="flex flex-wrap items-start justify-between gap-3">
-
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <p class="text-[15px] font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
-                  {{ order.id }}
+                  {{ order.orderNumber || order.id }}
                 </p>
                 <span
                   class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                   :style="{
-                    backgroundColor: statusConfig[order.status].color + '15',
-                    color: statusConfig[order.status].color
+                    backgroundColor: (statusConfig[order.status]?.color || '#64748B') + '15',
+                    color: statusConfig[order.status]?.color || '#64748B',
                   }"
                 >
-                  {{ statusConfig[order.status].label }}
+                  {{ statusConfig[order.status]?.label || order.status }}
                 </span>
               </div>
               <p class="mt-1 text-[12px] text-[#94A3B8] dark:text-[#64748B]">
@@ -181,10 +215,8 @@ const formatDate = (iso) =>
             </div>
           </div>
 
-          <!-- Divider -->
           <div class="my-4 h-px bg-[#F3F4F6] dark:bg-[#1B202E]" />
 
-          <!-- Items row -->
           <div class="flex items-center gap-3">
             <div class="flex -space-x-2 shrink-0">
               <div
@@ -204,7 +236,7 @@ const formatDate = (iso) =>
 
             <div class="min-w-0 flex-1">
               <p class="line-clamp-1 text-[13px] font-medium text-[#0F172A] dark:text-[#EDF1F7]">
-                {{ order.items[0].name }}
+                {{ order.items[0]?.name }}
                 <template v-if="order.items.length > 1">
                   <span class="font-normal text-[#94A3B8] dark:text-[#64748B]">
                     + {{ order.items.length - 1 }} more
@@ -212,7 +244,8 @@ const formatDate = (iso) =>
                 </template>
               </p>
               <p class="mt-0.5 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                {{ order.items.reduce((s, i) => s + i.quantity, 0) }} {{ order.items.reduce((s, i) => s + i.quantity, 0) === 1 ? 'item' : 'items' }}
+                {{ order.items.reduce((s, i) => s + i.quantity, 0) }}
+                {{ order.items.reduce((s, i) => s + i.quantity, 0) === 1 ? 'item' : 'items' }}
               </p>
             </div>
           </div>
@@ -230,8 +263,6 @@ const formatDate = (iso) =>
 .scrollbar-thin::-webkit-scrollbar { width: 6px; }
 .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 3px; }
-.scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #CBD5E1; }
 :global(.dark) .scrollbar-thin { scrollbar-color: #2E3548 transparent; }
 :global(.dark) .scrollbar-thin::-webkit-scrollbar-thumb { background: #2E3548; }
-:global(.dark) .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #475569; }
 </style>

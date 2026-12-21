@@ -1,127 +1,117 @@
 // stores/auth.ts
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 
 export interface User {
-  id: number
+  id: string
+  _id: string
   name: string
   email: string
-  avatar?: string
   role: 'customer' | 'admin'
+  avatar?: string
+  phone?: string
+  country?: string
+  city?: string
+  address?: string
+  dateOfBirth?: string | null
+  gender?: '' | 'male' | 'female' | 'other'
+  bio?: string
+  isVerified: boolean
+  twoFactorVerification?: boolean
+  wallet?: { balance: number }
+  referralCode?: string
+  preferences?: {
+    language?: string
+    currency?: string
+    theme?: string
+    newsletter?: boolean
+    orderUpdates?: boolean
+    marketingEmails?: boolean
+  }
 }
 
-const STORAGE_KEY = 'emox-user'
+const STORAGE_USER = 'emox-user'
+const STORAGE_TOKEN = 'emox-token'
+const STORAGE_REFRESH = 'emox-refresh-token'
 
 export const useAuthStore = defineStore('auth', () => {
-
-  // ===== State =====
+  // ─── State ──────────────────────────────────────────
   const user = ref<User | null>(null)
+  const token = ref<string | null>(null)
+  const refreshToken = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  // ===== Getters =====
-  const isAuthenticated = computed(() => !!user.value)
+  // ─── Getters ────────────────────────────────────────
+  const isAuthenticated = computed(() => !!user.value && !!token.value)
+  const isAdmin = computed(() => user.value?.role === 'admin')
 
-  // ===== Actions =====
-  async function login(email: string, password: string, remember = false) {
-    loading.value = true
-    error.value = null
-
-    try {
-      // TODO: replace with real API call
-      await new Promise(r => setTimeout(r, 800))
-
-      // Demo validation
-      if (!email.includes('@')) throw new Error('Invalid email')
-      if (password.length < 6) throw new Error('Password must be at least 6 characters')
-
-      // Demo user — in production this comes from the API
-      const demoUser: User = {
-        id: 1,
-        name: email.split('@')[0],
-        email,
-        role: email.startsWith('admin') ? 'admin' : 'customer'
-      }
-
-      user.value = demoUser
-
-      // Persist if "remember me"
-      if (remember && typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(demoUser))
-      }
-
-      return demoUser
-    } catch (e: any) {
-      error.value = e.message || 'Login failed'
-      throw e
-    } finally {
-      loading.value = false
+  // ─── Setters ────────────────────────────────────────
+  const setUser = (u: User | null) => {
+    user.value = u
+    if (import.meta.client) {
+      if (u) localStorage.setItem(STORAGE_USER, JSON.stringify(u))
+      else localStorage.removeItem(STORAGE_USER)
     }
   }
 
-  async function register(data: { name: string; email: string; password: string }) {
-    loading.value = true
-    error.value = null
+  const setTokens = (t: string | null, r?: string | null) => {
+    token.value = t
+    if (import.meta.client) {
+      if (t) localStorage.setItem(STORAGE_TOKEN, t)
+      else localStorage.removeItem(STORAGE_TOKEN)
+    }
 
-    try {
-      await new Promise(r => setTimeout(r, 800))
-
-      if (data.password.length < 6) throw new Error('Password must be at least 6 characters')
-
-      const newUser: User = {
-        id: Date.now(),
-        name: data.name,
-        email: data.email,
-        role: 'customer'
+    if (r !== undefined) {
+      refreshToken.value = r
+      if (import.meta.client) {
+        if (r) localStorage.setItem(STORAGE_REFRESH, r)
+        else localStorage.removeItem(STORAGE_REFRESH)
       }
-
-      user.value = newUser
-
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser))
-      }
-
-      return newUser
-    } catch (e: any) {
-      error.value = e.message || 'Registration failed'
-      throw e
-    } finally {
-      loading.value = false
     }
   }
 
-  function logout() {
-    user.value = null
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(STORAGE_KEY)
-    }
+  const setLoading = (v: boolean) => { loading.value = v }
+  const setError = (v: string | null) => { error.value = v }
+
+  const clearSession = () => {
+    setUser(null)
+    setTokens(null, null)
+    setError(null)
   }
 
-  // ===== Persistence =====
-  function load() {
+  // ─── Load from storage ──────────────────────────────
+  const load = () => {
     if (typeof window === 'undefined') return
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) user.value = JSON.parse(raw)
-    } catch (e) {
-      console.warn('Failed to load user', e)
-    }
+      const u = localStorage.getItem(STORAGE_USER)
+      const t = localStorage.getItem(STORAGE_TOKEN)
+      const r = localStorage.getItem(STORAGE_REFRESH)
+      if (u) user.value = JSON.parse(u)
+      if (t) token.value = t
+      if (r) refreshToken.value = r
+    } catch { /* ignore */ }
   }
 
-  // Load on init
   load()
 
-  // ===== Public API =====
   return {
     // state
     user,
+    token,
+    refreshToken,
     loading,
     error,
     // getters
     isAuthenticated,
-    // actions
-    login,
-    register,
-    logout
+    isAdmin,
+    // setters
+    setUser,
+    setTokens,
+    setLoading,
+    setError,
+    clearSession,
+    // lifecycle
+    load,
   }
 })

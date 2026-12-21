@@ -1,90 +1,34 @@
 // stores/wishlist.ts
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
-
-export interface WishlistItem {
-  id: number
-  name: string
-  price: number
-  oldPrice?: number
-  rating: number
-  reviews: number
-  image: string
-  badge?: string
-}
-
-const STORAGE_KEY = 'emox-wishlist'
+import { ref, computed } from 'vue'
 
 export const useWishlistStore = defineStore('wishlist', () => {
+  const products = ref<any[]>([])
+  const productIds = ref<string[]>([])
+  const loading = ref(false)
+  const fetchedAt = ref(0)
 
-  // ===== State =====
-  const items = ref<WishlistItem[]>([])
 
-  // ===== Getters =====
-  const count = computed(() => items.value.length)
-  const isEmpty = computed(() => items.value.length === 0)
+  const count = computed(() => productIds.value.length)
+  const isEmpty = computed(() => productIds.value.length === 0)
 
-  // ===== Helpers =====
-  const has = (id: number) => items.value.some(i => i.id === id)
+  const has = (id: string) => productIds.value.includes(id)
 
-  // ===== Actions =====
-  function add(product: WishlistItem) {
-    if (has(product.id)) return
-    items.value.push(product)
-  }
 
-  function remove(id: number) {
-    items.value = items.value.filter(i => i.id !== id)
-  }
+const setFromAPI = (data: { products: any[]; productIds: string[] }) => {
+  products.value = data.products
+  productIds.value = data.productIds
+  fetchedAt.value = Date.now()   // ← new
+}
 
-  function toggle(product: WishlistItem) {
-    if (has(product.id)) remove(product.id)
-    else add(product)
-  }
 
-  function clear() {
-    items.value = []
-  }
+  const setLoading = (v: boolean) => { loading.value = v }
+  const reset = () => { products.value = []; productIds.value = [] }
 
-  // ===== Persistence (localStorage) =====
-  function load() {
-    if (typeof window === 'undefined') return
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) items.value = JSON.parse(raw)
-    } catch (e) {
-      console.warn('Failed to load wishlist', e)
-    }
-  }
-
-  function save() {
-    if (typeof window === 'undefined') return
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items.value))
-    } catch (e) {
-      console.warn('Failed to save wishlist', e)
-    }
-  }
-
-  // Auto-persist on any change
-  watch(items, save, { deep: true })
-
-  // Auto-load on store init
-  load()
-
-  // ===== Public API =====
   return {
-    // state
-    items,
-    // getters
-    count,
-    isEmpty,
-    // helpers
+    products, productIds, loading,
+    count, isEmpty,
     has,
-    // actions
-    add,
-    remove,
-    toggle,
-    clear
+    setFromAPI, setLoading, reset,fetchedAt,
   }
 })

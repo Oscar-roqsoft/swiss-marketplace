@@ -1,42 +1,73 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import {
-  Heart, ShoppingCart, Trash2, ChevronRight, Package, ArrowRight
+  Heart, ShoppingCart, Trash2, ChevronRight, ArrowRight, Star,
 } from 'lucide-vue-next'
 
+// ─── Explicit imports ──────────────────────────────────
+import { useWishlistStore } from '@/stores/wishlist'
+import { useWishlistActions } from '@/composables/actions/wishlist'
+import { useCartActions } from '@/composables/actions/cart'
+import { useAuthStore } from '@/stores/auth'
+import {useCurrency} from '@/composables/utils/useCurrency'
+
+definePageMeta({ middleware: 'auth' })
+
+const auth = useAuthStore()
 const wishlist = useWishlistStore()
-const cart = useCartStore()
+const wishlistActions = useWishlistActions()
+const cartActions = useCartActions()
+const { formatPrice } = useCurrency()
 
-// "Move to cart" — add to cart then remove from wishlist
-const moveToCart = (item) => {
-  cart.add({
-    id:    item.id,
-    name:  item.name,
-    price: item.price,
-    image: item.image
-  })
-  wishlist.remove(item.id)
+// ─── Fetch on mount ────────────────────────────────────
+onMounted(async () => {
+  await wishlistActions.fetchWishlist()
+})
+
+// ─── Computed ──────────────────────────────────────────
+const items = computed(() => wishlist.products)
+const isLoading = computed(() => wishlist.loading && wishlist.isEmpty)
+
+// ─── Handlers ──────────────────────────────────────────
+const moveToCart = async (item) => {
+  await cartActions.add(
+    {
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      image: item.image,
+    },
+    1
+  )
+  await wishlistActions.remove(item.id)
 }
 
-const clearAll = () => {
-  if (confirm('Remove all items from your wishlist?')) {
-    wishlist.clear()
-  }
+const removeItem = async (item) => {
+  await wishlistActions.remove(item.id)
 }
+
+const clearAll = async () => {
+  if (!confirm('Remove all items from your wishlist?')) return
+  await wishlistActions.clear()
+}
+
+// ─── Discount helper ───────────────────────────────────
+const discountPct = (price, oldPrice) =>
+  oldPrice && oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0
 </script>
 
 <template>
   <div class="min-h-[calc(100vh-128px)] bg-[#F7F8FA] px-4 py-8 sm:px-6 lg:px-10 lg:py-10 dark:bg-[#080B14]">
     <div class="mx-auto max-w-[1600px]">
 
-      <!-- ===== Breadcrumb ===== -->
+      <!-- Breadcrumb -->
       <nav class="mb-6 flex items-center gap-2 text-[13px] font-medium text-[#94A3B8] dark:text-[#64748B]">
         <NuxtLink to="/" class="transition hover:text-[#0F172A] dark:hover:text-[#EDF1F7]">Home</NuxtLink>
         <ChevronRight class="h-3.5 w-3.5" />
         <span class="text-[#0F172A] dark:text-[#EDF1F7]">Wishlist</span>
       </nav>
 
-      <!-- ===== Header ===== -->
+      <!-- Header -->
       <div class="mb-8 flex flex-col gap-4 border-b border-[#E5E7EB] pb-6 dark:border-[#2E3548] sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div class="flex items-center gap-2.5">
@@ -67,9 +98,25 @@ const clearAll = () => {
         </button>
       </div>
 
-      <!-- ===== Empty state ===== -->
+      <!-- Loading skeleton -->
+      <div v-if="isLoading" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 lg:gap-5">
+        <div
+          v-for="i in 5"
+          :key="i"
+          class="flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white dark:border-[#2E3548] dark:bg-[#121621]"
+        >
+          <div class="aspect-square animate-pulse bg-[#F3F4F6] dark:bg-[#1B202E]" />
+          <div class="space-y-2 p-3 sm:p-4">
+            <div class="h-3 w-4/5 animate-pulse rounded bg-[#F3F4F6] dark:bg-[#1B202E]" />
+            <div class="h-3 w-3/5 animate-pulse rounded bg-[#F3F4F6] dark:bg-[#1B202E]" />
+            <div class="h-4 w-1/2 animate-pulse rounded bg-[#F3F4F6] dark:bg-[#1B202E]" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty -->
       <div
-        v-if="wishlist.isEmpty"
+        v-else-if="wishlist.isEmpty"
         class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] bg-white py-24 text-center dark:border-[#2E3548] dark:bg-[#121621]"
       >
         <div class="mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FEF2F2] to-[#FEE2E2] dark:from-[#7F1D1D]/30 dark:to-[#7F1D1D]/10">
@@ -90,13 +137,13 @@ const clearAll = () => {
         </NuxtLink>
       </div>
 
-      <!-- ===== Wishlist grid ===== -->
+      <!-- Wishlist grid -->
       <div
         v-else
         class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 lg:gap-5"
       >
         <div
-          v-for="item in wishlist.items"
+          v-for="item in items"
           :key="item.id"
           class="group relative flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#2563EB]/30 hover:shadow-xl hover:shadow-[#0F172A]/5 dark:border-[#2E3548] dark:bg-[#121621] dark:hover:border-[#3B82F6]/40 dark:hover:shadow-black/40"
         >
@@ -117,7 +164,6 @@ const clearAll = () => {
                 {{ item.badge }}
               </span>
 
-              <!-- Discount -->
               <span
                 v-if="item.oldPrice"
                 class="absolute bottom-2 right-2 rounded-md bg-[#10B981] px-1.5 py-0.5 text-[9px] font-bold text-white shadow-sm dark:bg-[#34D399] dark:text-[#080B14]"
@@ -129,7 +175,6 @@ const clearAll = () => {
 
           <!-- Details -->
           <div class="flex flex-1 flex-col p-3 sm:p-4">
-
             <NuxtLink :to="`/product/${item.id}`" class="block">
               <h3 class="line-clamp-2 min-h-[32px] text-xs font-semibold text-[#0F172A] transition group-hover:text-[#2563EB] sm:text-sm dark:text-[#EDF1F7] dark:group-hover:text-[#60A5FA]">
                 {{ item.name }}
@@ -173,11 +218,11 @@ const clearAll = () => {
             </div>
           </div>
 
-          <!-- Remove button (floating) -->
+          <!-- Remove (floating) -->
           <button
             type="button"
             :aria-label="`Remove ${item.name} from wishlist`"
-            @click="wishlist.remove(item.id)"
+            @click="removeItem(item)"
             class="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#EF4444] shadow-sm backdrop-blur-sm transition hover:scale-110 hover:bg-[#EF4444] hover:text-white dark:bg-[#121621]/90 dark:text-[#F87171] dark:hover:bg-[#F87171] dark:hover:text-white"
           >
             <Heart class="h-3.5 w-3.5 fill-current" />

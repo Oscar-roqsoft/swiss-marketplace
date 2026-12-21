@@ -1,286 +1,3 @@
-<script setup>
-import { ref, computed, reactive, watch } from 'vue'
-import {
-  ChevronLeft, ChevronRight, Lock, CreditCard, Truck, Check,
-  MapPin, ShieldCheck, Package, Home, Briefcase, Building2,
-  Tag, X, AlertCircle, Wallet, Percent, Sparkles
-} from 'lucide-vue-next'
-import { useWalletStore } from '@/stores/wallet'
-import { useCartStore } from '@/stores/cart'
-import { useOrdersStore } from '@/stores/orders'
-import { useAddressesStore } from '@/stores/addresses'
-import { useAuthStore } from '@/stores/auth'
-
-definePageMeta({ middleware: 'auth' })
-
-const route = useRoute()
-const cart = useCartStore()
-const ordersStore = useOrdersStore()
-const addressesStore = useAddressesStore()
-const wallet = useWalletStore()
-const auth = useAuthStore()
-
-// Redirect if cart is empty
-if (import.meta.client && cart.isEmpty) {
-  navigateTo('/shop')
-}
-
-// ===== Steps =====
-const step = ref(1)
-const steps = [
-  { id: 1, label: 'Shipping', icon: MapPin },
-  { id: 2, label: 'Payment',  icon: CreditCard },
-  { id: 3, label: 'Review',   icon: Check }
-]
-
-// ===== Shipping =====
-const shipping = reactive({
-  firstName: '', lastName: '',
-  email: '', phone: '',
-  address: '', city: '', state: '', postalCode: '',
-  country: 'Nigeria',
-  saveAddress: false,
-  addressLabel: 'Home'
-})
-
-const shippingErrors = reactive({})
-
-const validateShipping = () => {
-  Object.keys(shippingErrors).forEach(k => delete shippingErrors[k])
-  if (!shipping.firstName.trim()) shippingErrors.firstName = 'Required'
-  if (!shipping.lastName.trim())  shippingErrors.lastName  = 'Required'
-  if (!shipping.email.trim())     shippingErrors.email     = 'Required'
-  else if (!/^\S+@\S+\.\S+$/.test(shipping.email)) shippingErrors.email = 'Invalid email'
-  if (!shipping.address.trim())   shippingErrors.address   = 'Required'
-  if (!shipping.city.trim())      shippingErrors.city      = 'Required'
-  if (!shipping.state.trim())     shippingErrors.state     = 'Required'
-  if (!shipping.postalCode.trim()) shippingErrors.postalCode = 'Required'
-  return Object.keys(shippingErrors).length === 0
-}
-
-const useAddress = (addr) => {
-  shipping.firstName = addr.firstName
-  shipping.lastName = addr.lastName
-  shipping.address = addr.address
-  shipping.city = addr.city
-  shipping.state = addr.state
-  shipping.postalCode = addr.postalCode
-  shipping.country = addr.country
-  shipping.phone = addr.phone || ''
-}
-
-// ===== Payment =====
-const payment = reactive({
-  method: 'card',
-  cardNumber: '', cardName: '', expiry: '', cvv: ''
-})
-
-const paymentErrors = reactive({})
-
-const validatePayment = () => {
-  Object.keys(paymentErrors).forEach(k => delete paymentErrors[k])
-  if (payment.method === 'card') {
-    const num = payment.cardNumber.replace(/\s/g, '')
-    if (!num) paymentErrors.cardNumber = 'Required'
-    else if (num.length < 15) paymentErrors.cardNumber = 'Invalid card number'
-    if (!payment.cardName.trim()) paymentErrors.cardName = 'Required'
-    if (!payment.expiry.trim())   paymentErrors.expiry   = 'Required'
-    if (!payment.cvv.trim())      paymentErrors.cvv      = 'Required'
-  }
-  return Object.keys(paymentErrors).length === 0
-}
-
-const formatCard = (e) => {
-  let v = e.target.value.replace(/\D/g, '').slice(0, 16)
-  payment.cardNumber = v.replace(/(.{4})/g, '$1 ').trim()
-}
-
-const formatExpiry = (e) => {
-  let v = e.target.value.replace(/\D/g, '').slice(0, 4)
-  if (v.length >= 3) v = v.slice(0, 2) + '/' + v.slice(2)
-  payment.expiry = v
-}
-
-// ===== Coupon =====
-const couponCode = ref('')
-const appliedCoupon = ref(null)
-const couponError = ref('')
-
-const COUPONS = {
-  'SAVE10': 10,
-  'WELCOME': 15,
-  'EMOX20': 20
-}
-
-const applyCoupon = () => {
-  const code = couponCode.value.trim().toUpperCase()
-  couponError.value = ''
-
-  if (!code) {
-    couponError.value = 'Enter a coupon code'
-    return
-  }
-
-  if (COUPONS[code]) {
-    appliedCoupon.value = { code, discount: COUPONS[code] }
-    couponCode.value = ''
-  } else {
-    couponError.value = 'Invalid coupon code'
-  }
-}
-
-const removeCoupon = () => {
-  appliedCoupon.value = null
-}
-
-// ===== Order totals (computed BEFORE payment methods so wallet can check affordability) =====
-const subtotal = computed(() => cart.subtotal)
-const discount = computed(() =>
-  appliedCoupon.value ? Math.round(subtotal.value * appliedCoupon.value.discount / 100) : 0
-)
-const discountedSubtotal = computed(() => subtotal.value - discount.value)
-const shippingCost = computed(() => discountedSubtotal.value >= 50000 ? 0 : 2500)
-const tax = computed(() => Math.round(discountedSubtotal.value * 0.075))
-const total = computed(() => discountedSubtotal.value + shippingCost.value + tax.value)
-
-// ===== Wallet affordability =====
-const canPayWithWallet = computed(() => wallet.balance >= total.value)
-const walletCoversPart = computed(() => wallet.balance > 0 && wallet.balance < total.value)
-const remainingAfterWallet = computed(() => Math.max(0, total.value - wallet.balance))
-
-// ===== Payment methods — REACTIVE so wallet option appears/disappears =====
-const paymentMethods = computed(() => {
-  const list = []
-
-  // Wallet first (only if balance covers total)
-  if (canPayWithWallet.value) {
-    list.push({
-      id: 'wallet',
-      label: 'Wallet balance',
-      icon: Wallet,
-      desc: `${formatPrice(wallet.balance)} available`,
-      highlight: true
-    })
-  }
-
-  // Standard methods
-  list.push(
-    { id: 'card',     label: 'Credit / Debit card', icon: CreditCard,  desc: 'Visa, Mastercard, Verve' },
-    { id: 'transfer', label: 'Bank transfer',        icon: Building2,   desc: 'Direct bank payment' },
-    { id: 'paypal',   label: 'PayPal',               icon: ShieldCheck, desc: 'Pay with your PayPal account' }
-  )
-
-  return list
-})
-
-// Auto-select wallet if it's the only one that makes sense
-watch(canPayWithWallet, (can) => {
-  if (can && payment.method !== 'wallet') {
-    payment.method = 'wallet'
-  } else if (!can && payment.method === 'wallet') {
-    payment.method = 'card'
-  }
-}, { immediate: true })
-
-// ===== Step navigation =====
-const goToStep = (n) => {
-  if (n > 1 && !validateShipping()) return
-  if (n > 2 && !validatePayment()) return
-  step.value = n
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-const nextStep = () => goToStep(step.value + 1)
-const prevStep = () => {
-  step.value = Math.max(1, step.value - 1)
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-// ===== Place order =====
-const isPlacing = ref(false)
-
-const placeOrder = async () => {
-  isPlacing.value = true
-  try {
-    await new Promise(r => setTimeout(r, 1500))
-
-    const orderId = 'EMX-' + Math.floor(100000 + Math.random() * 900000)
-
-    // ===== If paying with wallet, deduct =====
-    if (payment.method === 'wallet') {
-      const ok = wallet.payForOrder(total.value, orderId)
-      if (!ok) {
-        paymentErrors.cardNumber = 'Wallet payment failed — insufficient balance'
-        isPlacing.value = false
-        return
-      }
-    }
-
-    // Save address if requested
-    if (shipping.saveAddress) {
-      addressesStore.add({
-        label: shipping.addressLabel,
-        firstName: shipping.firstName,
-        lastName: shipping.lastName,
-        address: shipping.address,
-        city: shipping.city,
-        state: shipping.state,
-        postalCode: shipping.postalCode,
-        country: shipping.country,
-        phone: shipping.phone
-      })
-    }
-
-    // Save order
-    ordersStore.add({
-      id: orderId,
-      date: new Date().toISOString(),
-      status: 'processing',
-      items: cart.items.map(i => ({ ...i })),
-      subtotal: subtotal.value,
-      shipping: shippingCost.value,
-      tax: tax.value,
-      total: total.value,
-      address: {
-        firstName: shipping.firstName,
-        lastName: shipping.lastName,
-        address: shipping.address,
-        city: shipping.city,
-        state: shipping.state,
-        postalCode: shipping.postalCode,
-        country: shipping.country,
-        phone: shipping.phone
-      },
-      paymentMethod: paymentMethods.value.find(m => m.id === payment.method)?.label || 'Card'
-    })
-
-    cart.clear()
-    await navigateTo({
-      path: '/order-success',
-      query: { id: orderId, email: shipping.email }
-    })
-  } catch (e) {
-    console.error(e)
-    isPlacing.value = false
-  }
-}
-
-// ===== Pre-fill from user =====
-watch(auth.user, (user) => {
-  if (user && !shipping.email) {
-    shipping.email = user.email || ''
-    const parts = (user.name || '').split(' ')
-    shipping.firstName = parts[0] || ''
-    shipping.lastName = parts.slice(1).join(' ') || ''
-  }
-}, { immediate: true })
-
-// Auto-fill default address if exists
-if (addressesStore.defaultAddress) {
-  useAddress(addressesStore.defaultAddress)
-}
-</script>
-
 <template>
   <div class="min-h-screen bg-[#F7F8FA] px-4 py-8 sm:px-6 lg:px-10 lg:py-10 dark:bg-[#080B14]">
     <div class="mx-auto max-w-[1200px]">
@@ -313,7 +30,7 @@ if (addressesStore.defaultAddress) {
         </p>
       </div>
 
-      <!-- ===== Steps indicator ===== -->
+      <!-- Steps indicator -->
       <div class="mb-8 rounded-2xl border border-[#E5E7EB] bg-white p-5 dark:border-[#2E3548] dark:bg-[#121621]">
         <div class="flex items-center">
           <template v-for="(s, i) in steps" :key="s.id">
@@ -349,10 +66,10 @@ if (addressesStore.defaultAddress) {
         </div>
       </div>
 
-      <!-- ===== Two-column layout ===== -->
+      <!-- Two-column layout -->
       <div class="grid gap-6 lg:grid-cols-[1fr_380px]">
 
-        <!-- ===== LEFT: Steps ===== -->
+        <!-- ============ LEFT: Steps ============ -->
         <div>
 
           <!-- ============ STEP 1: SHIPPING ============ -->
@@ -370,7 +87,7 @@ if (addressesStore.defaultAddress) {
             </div>
 
             <!-- Saved addresses -->
-            <div v-if="addressesStore.count > 0" class="mb-6">
+            <div v-if="addressesStore.addresses.length > 0" class="mb-6">
               <p class="mb-2.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8] dark:text-[#64748B]">
                 Use a saved address
               </p>
@@ -594,7 +311,7 @@ if (addressesStore.defaultAddress) {
               </p>
             </div>
 
-            <!-- ===== Wallet balance banner (if user has balance but can't cover) ===== -->
+            <!-- Wallet partial balance warning -->
             <div
               v-if="walletCoversPart"
               class="mb-4 rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] p-4 dark:border-[#1E3A8A]/50 dark:bg-[#1E3A8A]/20"
@@ -617,7 +334,7 @@ if (addressesStore.defaultAddress) {
               </div>
             </div>
 
-            <!-- ===== Wallet covers everything — highlight ===== -->
+            <!-- Wallet covers full amount -->
             <div
               v-if="canPayWithWallet"
               class="mb-4 rounded-lg border border-[#10B981]/30 bg-[#10B981]/5 p-4 dark:border-[#34D399]/30 dark:bg-[#34D399]/10"
@@ -649,7 +366,6 @@ if (addressesStore.defaultAddress) {
               >
                 <input type="radio" v-model="payment.method" :value="m.id" class="sr-only" />
 
-                <!-- Recommended badge for wallet -->
                 <span
                   v-if="m.id === 'wallet'"
                   class="absolute -top-2 right-3 rounded-full bg-[#10B981] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white dark:bg-[#34D399] dark:text-[#080B14]"
@@ -686,26 +402,22 @@ if (addressesStore.defaultAddress) {
               </label>
             </div>
 
-            <!-- ===== WALLET DETAILS (when wallet is selected) ===== -->
+            <!-- Wallet details -->
             <div v-if="payment.method === 'wallet'" class="space-y-4">
-
               <div class="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4 dark:border-[#2E3548] dark:bg-[#1B202E]">
                 <div class="space-y-2.5">
-
                   <div class="flex items-center justify-between text-[13px]">
                     <span class="text-[#64748B] dark:text-[#94A3B8]">Wallet balance</span>
                     <span class="font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
                       {{ formatPrice(wallet.balance) }}
                     </span>
                   </div>
-
                   <div class="flex items-center justify-between text-[13px]">
                     <span class="text-[#64748B] dark:text-[#94A3B8]">Order total</span>
                     <span class="font-semibold tabular-nums text-[#0F172A] dark:text-[#EDF1F7]">
                       {{ formatPrice(total) }}
                     </span>
                   </div>
-
                   <div class="flex items-center justify-between border-t border-[#E5E7EB] pt-2.5 dark:border-[#2E3548]">
                     <span class="text-[13px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
                       Remaining balance
@@ -725,9 +437,8 @@ if (addressesStore.defaultAddress) {
               </div>
             </div>
 
-            <!-- ===== CARD FORM ===== -->
+            <!-- Card form -->
             <div v-else-if="payment.method === 'card'" class="space-y-4">
-
               <div>
                 <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
                   Card number
@@ -824,7 +535,7 @@ if (addressesStore.defaultAddress) {
               </div>
             </div>
 
-            <!-- ===== NON-CARD / NON-WALLET ===== -->
+            <!-- Non-card / non-wallet -->
             <div
               v-else
               class="rounded-lg border border-dashed border-[#E5E7EB] p-6 text-center dark:border-[#2E3548]"
@@ -879,18 +590,12 @@ if (addressesStore.defaultAddress) {
                   <p class="mt-1.5 text-[14px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
                     {{ shipping.firstName }} {{ shipping.lastName }}
                   </p>
-                  <p class="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-                    {{ shipping.address }}
-                  </p>
+                  <p class="text-[13px] text-[#64748B] dark:text-[#94A3B8]">{{ shipping.address }}</p>
                   <p class="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                     {{ shipping.city }}, {{ shipping.state }} {{ shipping.postalCode }}
                   </p>
-                  <p class="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-                    {{ shipping.country }}
-                  </p>
-                  <p class="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-                    {{ shipping.email }}
-                  </p>
+                  <p class="text-[13px] text-[#64748B] dark:text-[#94A3B8]">{{ shipping.country }}</p>
+                  <p class="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">{{ shipping.email }}</p>
                 </div>
                 <button
                   type="button"
@@ -910,7 +615,7 @@ if (addressesStore.defaultAddress) {
                     Payment
                   </p>
                   <p class="mt-1.5 text-[14px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    {{ paymentMethods.find(m => m.id === payment.method)?.label }}
+                    {{ paymentMethods.find((m) => m.id === payment.method)?.label }}
                   </p>
                   <p v-if="payment.method === 'card'" class="text-[13px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
                     •••• •••• •••• {{ payment.cardNumber.replace(/\s/g, '').slice(-4) }}
@@ -977,13 +682,15 @@ if (addressesStore.defaultAddress) {
                 class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-6 text-[14px] font-semibold text-white transition hover:bg-[#1D4ED8] active:scale-[0.98] disabled:cursor-wait disabled:opacity-70 dark:bg-[#3B82F6] dark:hover:bg-[#60A5FA]"
               >
                 <Lock class="h-4 w-4" />
-                {{ isPlacing ? 'Placing order…' : `Place order · ${formatPrice(total)}` }}
+                {{ isPlacing
+                  ? (payment.method === 'wallet' ? 'Processing…' : 'Redirecting…')
+                  : `Place order · ${formatPrice(total)}` }}
               </button>
             </div>
           </div>
         </div>
 
-        <!-- ===== RIGHT: Order summary ===== -->
+        <!-- ============ RIGHT: Order summary ============ -->
         <aside class="lg:sticky lg:top-[140px] lg:self-start">
           <div class="rounded-2xl border border-[#E5E7EB] bg-white p-5 dark:border-[#2E3548] dark:bg-[#121621]">
 
@@ -1157,6 +864,376 @@ if (addressesStore.defaultAddress) {
     </div>
   </div>
 </template>
+
+<script setup>
+import { ref, computed, reactive, watch, onMounted } from 'vue'
+import {
+  ChevronLeft, ChevronRight, Lock, CreditCard, Truck, Check,
+  MapPin, ShieldCheck, Building2, Tag, X, AlertCircle, Wallet,
+  Percent, Sparkles,
+} from 'lucide-vue-next'
+
+// ─── Explicit imports ──────────────────────────────────
+import { useRoute } from 'vue-router'
+import { useCartStore } from '@/stores/cart'
+import { useCartActions } from '@/composables/actions/cart'
+import { useOrdersStore } from '@/stores/orders'
+import { useOrdersActions } from '@/composables/actions/orders'
+import { useWalletStore } from '@/stores/wallet'
+import { useWalletActions } from '@/composables/actions/wallet'
+import { useAddressesStore } from '@/stores/addresses'
+import { useAddressesActions } from '@/composables/actions/addresses'
+import { useAuthStore } from '@/stores/auth'
+import { usePaymentsActions } from '@/composables/actions/payments'
+import { useNotify } from '@/composables/useNotify'
+import {useCurrency} from '@/composables/utils/useCurrency'
+
+definePageMeta({ middleware: 'auth' })
+
+// ─── Refs ──────────────────────────────────────────────
+const route = useRoute()
+const auth = useAuthStore()
+const notify = useNotify()
+
+const cart = useCartStore()
+const cartActions = useCartActions()
+const ordersStore = useOrdersStore()
+const ordersActions = useOrdersActions()
+const wallet = useWalletStore()
+const walletActions = useWalletActions()
+const addressesStore = useAddressesStore()
+const addressesActions = useAddressesActions()
+const paymentsActions = usePaymentsActions()
+
+const { formatPrice } = useCurrency()
+
+// ─── Redirect if cart empty ────────────────────────────
+onMounted(async () => {
+  // Hydrate cart if not loaded yet (fresh session)
+  if (cart.isEmpty) {
+    await cartActions.fetchCart().catch(() => {})
+  }
+
+  if (cart.isEmpty) {
+    navigateTo('/shop')
+    return
+  }
+
+  // Hydrate wallet + addresses
+  await Promise.all([
+    walletActions.fetchWallet().catch(() => {}),
+    addressesActions.fetchAddresses().catch(() => {}),
+  ])
+
+  // Auto-fill from default address
+  if (addressesStore.defaultAddress && !shipping.address) {
+    useAddress(addressesStore.defaultAddress)
+  }
+})
+
+// ─── Steps ─────────────────────────────────────────────
+const step = ref(1)
+const steps = [
+  { id: 1, label: 'Shipping', icon: MapPin },
+  { id: 2, label: 'Payment',  icon: CreditCard },
+  { id: 3, label: 'Review',   icon: Check },
+]
+
+// ─── Shipping ──────────────────────────────────────────
+const shipping = reactive({
+  firstName: '', lastName: '',
+  email: '', phone: '',
+  address: '', city: '', state: '', postalCode: '',
+  country: 'Nigeria',
+  saveAddress: false,
+  addressLabel: 'Home',
+})
+
+const shippingErrors = reactive({})
+
+const validateShipping = () => {
+  Object.keys(shippingErrors).forEach((k) => delete shippingErrors[k])
+  if (!shipping.firstName.trim()) shippingErrors.firstName = 'Required'
+  if (!shipping.lastName.trim())  shippingErrors.lastName  = 'Required'
+  if (!shipping.email.trim())     shippingErrors.email     = 'Required'
+  else if (!/^\S+@\S+\.\S+$/.test(shipping.email)) shippingErrors.email = 'Invalid email'
+  if (!shipping.address.trim())   shippingErrors.address   = 'Required'
+  if (!shipping.city.trim())      shippingErrors.city      = 'Required'
+  if (!shipping.state.trim())     shippingErrors.state     = 'Required'
+  if (!shipping.postalCode.trim()) shippingErrors.postalCode = 'Required'
+  return Object.keys(shippingErrors).length === 0
+}
+
+const useAddress = (addr) => {
+  shipping.firstName = addr.firstName
+  shipping.lastName = addr.lastName
+  shipping.address = addr.address
+  shipping.city = addr.city
+  shipping.state = addr.state
+  shipping.postalCode = addr.postalCode
+  shipping.country = addr.country
+  shipping.phone = addr.phone || ''
+}
+
+// ─── Payment ───────────────────────────────────────────
+const payment = reactive({
+  method: 'card',
+  cardNumber: '', cardName: '', expiry: '', cvv: '',
+})
+
+const paymentErrors = reactive({})
+
+const validatePayment = () => {
+  Object.keys(paymentErrors).forEach((k) => delete paymentErrors[k])
+
+  if (payment.method === 'card') {
+    const num = payment.cardNumber.replace(/\s/g, '')
+    if (!num) paymentErrors.cardNumber = 'Required'
+    else if (num.length < 15) paymentErrors.cardNumber = 'Invalid card number'
+    if (!payment.cardName.trim()) paymentErrors.cardName = 'Required'
+    if (!payment.expiry.trim())   paymentErrors.expiry   = 'Required'
+    if (!payment.cvv.trim())      paymentErrors.cvv      = 'Required'
+  }
+
+  // Wallet — check balance
+  if (payment.method === 'wallet' && wallet.balance < total.value) {
+    paymentErrors.wallet = 'Insufficient wallet balance'
+  }
+
+  return Object.keys(paymentErrors).length === 0
+}
+
+const formatCard = (e) => {
+  let v = e.target.value.replace(/\D/g, '').slice(0, 16)
+  payment.cardNumber = v.replace(/(.{4})/g, '$1 ').trim()
+}
+
+const formatExpiry = (e) => {
+  let v = e.target.value.replace(/\D/g, '').slice(0, 4)
+  if (v.length >= 3) v = v.slice(0, 2) + '/' + v.slice(2)
+  payment.expiry = v
+}
+
+// ─── Coupon ────────────────────────────────────────────
+const couponCode = ref('')
+const appliedCoupon = ref(null)
+const couponError = ref('')
+
+const COUPONS = {
+  'SAVE10': 10,
+  'WELCOME': 15,
+  'EMOX20': 20,
+}
+
+const applyCoupon = () => {
+  const code = couponCode.value.trim().toUpperCase()
+  couponError.value = ''
+
+  if (!code) {
+    couponError.value = 'Enter a coupon code'
+    return
+  }
+
+  if (COUPONS[code]) {
+    appliedCoupon.value = { code, discount: COUPONS[code] }
+    couponCode.value = ''
+  } else {
+    couponError.value = 'Invalid coupon code'
+  }
+}
+
+const removeCoupon = () => {
+  appliedCoupon.value = null
+}
+
+// ─── Order totals ──────────────────────────────────────
+const subtotal = computed(() => cart.subtotal)
+const discount = computed(() =>
+  appliedCoupon.value ? Math.round(subtotal.value * appliedCoupon.value.discount / 100) : 0
+)
+const discountedSubtotal = computed(() => subtotal.value - discount.value)
+const shippingCost = computed(() => discountedSubtotal.value >= 50000 ? 0 : 2500)
+const tax = computed(() => Math.round(discountedSubtotal.value * 0.075))
+const total = computed(() => discountedSubtotal.value + shippingCost.value + tax.value)
+
+// ─── Wallet affordability ──────────────────────────────
+const canPayWithWallet = computed(() => wallet.balance >= total.value)
+const walletCoversPart = computed(() => wallet.balance > 0 && wallet.balance < total.value)
+const remainingAfterWallet = computed(() => Math.max(0, total.value - wallet.balance))
+
+// ─── Payment methods (reactive) ────────────────────────
+const paymentMethods = computed(() => {
+  const list = []
+
+  if (canPayWithWallet.value) {
+    list.push({
+      id: 'wallet',
+      label: 'Wallet balance',
+      icon: Wallet,
+      desc: `${formatPrice(wallet.balance)} available`,
+    })
+  }
+
+  // Card/transfer/paypal map to providers on the backend:
+  //   card → paystack
+  //   transfer → flutterwave
+  //   paypal → paystack (fallback)
+  list.push(
+    { id: 'card',     label: 'Credit / Debit card', icon: CreditCard,  desc: 'Visa, Mastercard, Verve via Paystack' },
+    { id: 'transfer', label: 'Bank transfer',        icon: Building2,   desc: 'Direct bank transfer via Flutterwave' },
+    { id: 'paypal',   label: 'PayPal',               icon: ShieldCheck, desc: 'Pay with your PayPal account' },
+  )
+
+  return list
+})
+
+// Auto-select wallet if it can cover the order
+watch(canPayWithWallet, (can) => {
+  if (can && payment.method !== 'wallet') {
+    payment.method = 'wallet'
+  } else if (!can && payment.method === 'wallet') {
+    payment.method = 'card'
+  }
+}, { immediate: true })
+
+// ─── Step navigation ───────────────────────────────────
+const goToStep = (n) => {
+  if (n > 1 && !validateShipping()) return
+  if (n > 2 && !validatePayment()) return
+  step.value = n
+  if (typeof window !== 'undefined') {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+const nextStep = () => goToStep(step.value + 1)
+const prevStep = () => {
+  step.value = Math.max(1, step.value - 1)
+  if (typeof window !== 'undefined') {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+// ─── Place order ───────────────────────────────────────
+const isPlacing = ref(false)
+
+// Map our UI payment method → backend payment method
+const toBackendPaymentMethod = (method) => {
+  if (method === 'wallet') return 'wallet'
+  if (method === 'card') return 'card'
+  if (method === 'transfer') return 'transfer'
+  if (method === 'paypal') return 'paypal'
+  return 'card'
+}
+
+// Map our UI payment method → payment provider (for initialize)
+const toPaymentProvider = (method) => {
+  if (method === 'card') return 'paystack'
+  if (method === 'transfer') return 'flutterwave'
+  if (method === 'opay') return 'opay'
+  if (method === 'paypal') return 'paystack'
+  return 'paystack'
+}
+
+const placeOrder = async () => {
+  if (!validateShipping() || !validatePayment()) return
+  isPlacing.value = true
+
+  try {
+    // ─── 1. Save address to user account (optional) ────
+    if (shipping.saveAddress && auth.token) {
+      await addressesActions.add({
+        label: shipping.addressLabel,
+        firstName: shipping.firstName,
+        lastName: shipping.lastName,
+        address: shipping.address,
+        city: shipping.city,
+        state: shipping.state,
+        postalCode: shipping.postalCode,
+        country: shipping.country,
+        phone: shipping.phone,
+      }).catch(() => { /* non-blocking */ })
+    }
+
+    // ─── 2. Create order on backend ────────────────────
+    // If paymentMethod === 'wallet', backend debits wallet atomically
+    // and marks the order paid immediately.
+    // Otherwise, order is created as 'pending' and we initialize payment.
+    const orderRes = await ordersActions.create({
+      shippingAddress: {
+        firstName: shipping.firstName,
+        lastName: shipping.lastName,
+        address: shipping.address,
+        city: shipping.city,
+        state: shipping.state,
+        postalCode: shipping.postalCode,
+        country: shipping.country,
+        phone: shipping.phone,
+      },
+      email: shipping.email,
+      paymentMethod: toBackendPaymentMethod(payment.method),
+      couponCode: appliedCoupon.value?.code,
+    })
+
+    if (!orderRes.success) {
+      isPlacing.value = false
+      return
+    }
+
+    const order = orderRes.data?.order
+    const requiresPayment = orderRes.data?.requiresPayment
+
+    // ─── 3a. Wallet payment: order is already paid ─────
+    if (!requiresPayment) {
+      // Refresh cart (backend already cleared it)
+      await cartActions.fetchCart().catch(() => {})
+      await walletActions.fetchWallet({ force: true }).catch(() => {})
+
+      notify.success('Order placed successfully')
+
+      await navigateTo({
+        path: '/order-success',
+        query: { id: order.orderNumber || order.id, email: shipping.email },
+      })
+      return
+    }
+
+    // ─── 3b. Direct payment: initialize provider ───────
+    const provider = toPaymentProvider(payment.method)
+    const callbackUrl = `${window.location.origin}/payment/callback?orderId=${order.id}&email=${encodeURIComponent(shipping.email)}`
+
+    const paymentRes = await paymentsActions.initialize({
+      purpose: 'order',
+      provider,
+      orderId: order.id,
+      callbackUrl,
+    })
+
+    if (!paymentRes.success || !paymentRes.data?.payment?.authorizationUrl) {
+      isPlacing.value = false
+      return
+    }
+
+    // ─── 4. Redirect to provider ───────────────────────
+    window.location.href = paymentRes.data.payment.authorizationUrl
+
+  } catch (e) {
+    console.error('Place order error:', e)
+    notify.error('Something went wrong. Please try again.')
+    isPlacing.value = false
+  }
+}
+
+// ─── Pre-fill from user ────────────────────────────────
+watch(auth.user, (user) => {
+  if (user && !shipping.email) {
+    shipping.email = user.email || ''
+    const parts = (user.name || '').split(' ')
+    shipping.firstName = parts[0] || ''
+    shipping.lastName = parts.slice(1).join(' ') || ''
+  }
+}, { immediate: true })
+</script>
 
 <style scoped>
 .scrollbar-thin {

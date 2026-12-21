@@ -1,11 +1,13 @@
 // middleware/auth.ts
-export default defineNuxtRouteMiddleware((to, from) => {
+export default defineNuxtRouteMiddleware((to) => {
+    if (import.meta.server) return
+  
     const auth = useAuthStore()
   
-    // if (!auth.isAuthenticated) {
-    //   return navigateTo({
-    //     path: '/login',
-    //     query: { redirect: to.fullPath }
-    //   })
-    // }
-})
+    if (!auth.isAuthenticated) {
+      return navigateTo({
+        path: '/login',
+        query: { redirect: to.fullPath },
+      })
+    }
+  })

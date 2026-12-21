@@ -3,94 +3,53 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
 export interface CartItem {
-  id: number
+  id: string
   name: string
   price: number
   image: string
   quantity: number
-  color?: string
+  color?: string | null
   size?: string | null
+  stock?: number
+  priceChanged?: boolean
 }
 
 export const useCartStore = defineStore('cart', () => {
-
-  // ===== State =====
+  // ─── State ──────────────────────────────────────────
   const items = ref<CartItem[]>([])
+  const count = ref(0)
+  const subtotal = ref(0)
   const isOpen = ref(false)
+  const loading = ref(false)
+  const fetchedAt = ref(0)
 
-  // ===== Getters =====
-  const count = computed(() =>
-    items.value.reduce((sum, item) => sum + item.quantity, 0)
-  )
 
-  const subtotal = computed(() =>
-    items.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
-  )
-
+  // ─── Getters ────────────────────────────────────────
   const isEmpty = computed(() => items.value.length === 0)
 
-  // ===== Helpers =====
-  const findItem = (id: number, color?: string, size?: string | null) =>
-    items.value.find(
-      (i) => i.id === id && i.color === color && i.size === size
-    )
+  // ─── Setters ────────────────────────────────────────
 
-  // ===== Actions =====
-  function add(item: Omit<CartItem, 'quantity'>, quantity = 1) {
-    const existing = findItem(item.id, item.color, item.size)
-    if (existing) {
-      existing.quantity += quantity
-    } else {
-      items.value.push({ ...item, quantity })
-    }
-    isOpen.value = true
-  }
+// In setFromAPI, set timestamp
+const setFromAPI = (data: any) => {
+  items.value = data.items || []
+  count.value = data.count || 0
+  subtotal.value = data.subtotal || 0
+  fetchedAt.value = Date.now()   // ← new
+}
 
-  function remove(id: number, color?: string, size?: string | null) {
-    items.value = items.value.filter(
-      (i) => !(i.id === id && i.color === color && i.size === size)
-    )
-  }
-
-  function updateQuantity(
-    id: number,
-    quantity: number,
-    color?: string,
-    size?: string | null
-  ) {
-    const item = findItem(id, color, size)
-    if (!item) return
-    if (quantity <= 0) {
-      remove(id, color, size)
-    } else {
-      item.quantity = quantity
-    }
-  }
-
-  function clear() {
+  const setLoading = (v: boolean) => { loading.value = v }
+  const open = () => { isOpen.value = true }
+  const close = () => { isOpen.value = false }
+  const toggle = () => { isOpen.value = !isOpen.value }
+  const reset = () => {
     items.value = []
+    count.value = 0
+    subtotal.value = 0
   }
 
-  function open()   { isOpen.value = true }
-  function close()  { isOpen.value = false }
-  function toggle() { isOpen.value = !isOpen.value }
-
-  // ===== Public API =====
   return {
-    // state
-    items,
-    isOpen,
-    // getters
-    count,
-    subtotal,
-    isEmpty,
-    // actions
-    add,
-    remove,
-    updateQuantity,
-    clear,
-    open,
-    close,
-    toggle
+    items, count, subtotal, isOpen, loading, isEmpty,
+    setFromAPI, setLoading,
+    open, close, toggle, reset,fetchedAt,
   }
 })

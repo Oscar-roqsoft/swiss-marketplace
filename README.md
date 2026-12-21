@@ -73,3 +73,20 @@ bun run preview
 ```
 
 Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+
+
+src/
+├── auth/           # JWT, register, login, refresh
+├── users/          # Profile, preferences
+├── products/       # Catalog, variants, stock
+├── categories/     # Category tree
+├── cart/           # Server-side cart persistence
+├── orders/         # Order lifecycle, status
+├── wallet/         # Balance, transactions, deposits
+├── payments/       # Paystack/Stripe webhooks, intents
+├── addresses/      # User address book
+├── wishlist/       # Saved items
+├── reviews/        # Product reviews
+├── currency/       # Exchange rates, display conversion
+├── i18n/           # Translations (or use @nestjs/i18n)
+└── common/         # Guards, filters, interceptors
