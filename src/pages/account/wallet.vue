@@ -165,10 +165,23 @@ const submit = () => {
 }
 
 // ─── Helpers ───────────────────────────────────────────
-const formatDateTime = (Impersonate) =>
-  new Date(iso).toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+const formatDateTime = (date) => {
+  if (!date) return '—'
+
+  const parsedDate = new Date(date)
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '—'
+  }
+
+  return parsedDate.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   })
+}
 
 const txConfig = {
   deposit:    { label: 'Deposit',    icon: ArrowDownToLine, color: '#10B981', sign: '+' },
