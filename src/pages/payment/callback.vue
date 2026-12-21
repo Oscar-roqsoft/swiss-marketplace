@@ -15,6 +15,7 @@ import { useNotify } from '@/composables/useNotify'
 import { useCurrency } from '@/composables/utils/useCurrency'
 
 definePageMeta({
+  layout:'blank',
   middleware: 'auth',
 })
 
@@ -127,6 +128,10 @@ const verifyPayment = async () => {
     message.value = res.message || ''
 
     if (res.status === 'success') {
+      const auth = useAuthStore()
+
+      auth.load()
+      
       notify.success('Payment confirmed')
       redirectAfterPayment(res.payment)
       return

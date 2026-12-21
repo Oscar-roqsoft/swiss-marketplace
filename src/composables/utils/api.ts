@@ -5,7 +5,7 @@ export const baseURL = (() => {
     //     return useRuntimeConfig().public.apiBase
     //   } catch { /* not in Nuxt context */ }
     // }
-    // || 'http://localhost:5000/api/v1'
+    // return 'http://localhost:5000/api/v1'
     return 'https://swiss-marketplace-db.onrender.com/api/v1' 
   })()
   

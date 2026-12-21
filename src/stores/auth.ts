@@ -83,14 +83,38 @@ export const useAuthStore = defineStore('auth', () => {
   // ─── Load from storage ──────────────────────────────
   const load = () => {
     if (typeof window === 'undefined') return
+  
+    // Restore token independently
     try {
-      const u = localStorage.getItem(STORAGE_USER)
-      const t = localStorage.getItem(STORAGE_TOKEN)
-      const r = localStorage.getItem(STORAGE_REFRESH)
-      if (u) user.value = JSON.parse(u)
-      if (t) token.value = t
-      if (r) refreshToken.value = r
-    } catch { /* ignore */ }
+      const storedToken = localStorage.getItem(STORAGE_TOKEN)
+      token.value = storedToken || null
+    } catch (error) {
+      console.error('Could not restore auth token:', error)
+    }
+  
+    // Restore user independently
+    try {
+      const storedUser = localStorage.getItem(STORAGE_USER)
+  
+      if (storedUser) {
+        const parsedUser = JSON.parse(storedUser)
+  
+        if (parsedUser && typeof parsedUser === 'object') {
+          user.value = parsedUser
+        }
+      }
+    } catch (error) {
+      console.error('Could not restore auth user:', error)
+      user.value = null
+    }
+  
+    // Restore refresh token independently
+    try {
+      refreshToken.value =
+        localStorage.getItem(STORAGE_REFRESH) || null
+    } catch (error) {
+      console.error('Could not restore refresh token:', error)
+    }
   }
 
   load()

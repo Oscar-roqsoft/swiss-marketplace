@@ -7,6 +7,7 @@ import {
 //   import { useProductsStore } from '@/stores/payments'
   
   export const usePaymentsActions = () => {
+    
     const notify = useNotify()
   
     const initialize = async (payload: {
