@@ -47,6 +47,11 @@ const submit = async () => {
 
   if (!res.success) return
 
+  if(res.data.role === 'admin'){
+    await navigateTo('/admin')
+    return
+  }
+
   // Requires verification → go to OTP page
   if (res.data?.requiresVerification) {
     await navigateTo({ path: '/verify-otp', query: { email: form.email } })

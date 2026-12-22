@@ -7,6 +7,7 @@ export const baseURL = (() => {
     // }
     // return 'http://localhost:5000/api/v1'
     return 'https://swiss-marketplace-db.onrender.com/api/v1' 
+
   })()
   
   export interface ApiResponse<T = any> {

@@ -54,12 +54,37 @@ html.dark {
   }
 
 /* Page canvas + base text */
-html, body {
-  background-color:#080B14;
+
+
+html,
+body {
+  background-color: #F7F8FA;
   color: #0F172A;
-  overflow: hidden;
-  
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
+
+body {
+  margin: 0;
+  /* overscroll-behavior-y: none; */
+}
+
+html.dark,
+html.dark body {
+  background-color: #111621;
+  color: #F8FAFC;
+}
+
+html.dark #__nuxt {
+  background-color: #111621;
+}
+
+/* #__nuxt {
+  min-height: 100vh;
+  background-color: #F7F8FA;
+} */
+
 
 /* Smooth cross-fade while toggling only */
 html.theme-transition,

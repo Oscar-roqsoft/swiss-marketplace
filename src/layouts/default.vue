@@ -437,7 +437,7 @@
         <slot />
 
         <footer
-      class="border-t border-[#E5E7EB] w-full  bg-white dark:border-[#2E3548] dark:bg-[#121621] pb-40"
+      class="border-t border-[#E5E7EB] w-full  bg-white dark:border-[#2E3548] dark:bg-[#121621] pb-10"
     >
       <!-- Top band: newsletter -->
       <div class="border-b border-[#E5E7EB] dark:border-[#2E3548]">

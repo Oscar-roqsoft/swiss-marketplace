@@ -1,7 +1,7 @@
 // middleware/auth.ts
 
 export default defineNuxtRouteMiddleware((to) => {
-    if (import.meta.server) return
+    // if (import.meta.server) return
   
     // Payment callback must be accessible without login
     if (to.path === '/payment/callback') return

@@ -172,9 +172,6 @@
                 <p v-if="shippingErrors.email" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
                   {{ shippingErrors.email }}
                 </p>
-                <p class="mt-1 text-[11px] text-[#94A3B8] dark:text-[#64748B]">
-                  We'll send your order confirmation here
-                </p>
               </div>
 
               <!-- Phone -->
@@ -284,7 +281,6 @@
               </label>
             </div>
 
-            <!-- Footer -->
             <div class="mt-8 flex justify-end">
               <button
                 type="button"
@@ -307,7 +303,7 @@
                 Payment method
               </h2>
               <p class="mt-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-                All transactions are secure and encrypted
+                Choose how you'd like to pay for this order
               </p>
             </div>
 
@@ -354,57 +350,174 @@
               </div>
             </div>
 
-            <!-- Method selector -->
-            <div class="mb-6 space-y-2">
-              <label
-                v-for="m in paymentMethods"
-                :key="m.id"
-                class="relative flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition"
-                :class="payment.method === m.id
-                  ? 'border-[#2563EB] bg-[#2563EB]/5 dark:border-[#3B82F6] dark:bg-[#3B82F6]/10'
-                  : 'border-[#E5E7EB] hover:border-[#CBD5E1] dark:border-[#2E3548] dark:hover:border-[#475569]'"
-              >
-                <input type="radio" v-model="payment.method" :value="m.id" class="sr-only" />
+            <!-- Provider selector — same pattern as wallet deposit -->
+            <div class="mb-6">
+              <div class="mb-3">
+                <h3 class="text-[14px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
+                  Choose payment provider
+                </h3>
+                <p class="mt-1 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                  You'll be securely redirected to complete the payment.
+                </p>
+              </div>
 
-                <span
-                  v-if="m.id === 'wallet'"
-                  class="absolute -top-2 right-3 rounded-full bg-[#10B981] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white dark:bg-[#34D399] dark:text-[#080B14]"
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+                <!-- Wallet option (if balance covers) -->
+                <button
+                  v-if="canPayWithWallet"
+                  type="button"
+                  @click="payment.provider = 'wallet'"
+                  :aria-pressed="payment.provider === 'wallet'"
+                  class="relative rounded-xl border p-4 text-left transition-all sm:col-span-2"
+                  :class="payment.provider === 'wallet'
+                    ? 'border-[#2563EB] bg-[#2563EB]/5 ring-2 ring-[#2563EB]/10 dark:border-[#3B82F6] dark:bg-[#3B82F6]/10'
+                    : 'border-[#E5E7EB] bg-white hover:border-[#2563EB]/50 dark:border-[#2E3548] dark:bg-[#121621]'"
                 >
-                  Recommended
-                </span>
+                  <span
+                    class="absolute -top-2 right-3 rounded-full bg-[#10B981] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white dark:bg-[#34D399] dark:text-[#080B14]"
+                  >
+                    Recommended
+                  </span>
 
-                <div
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-                  :class="payment.method === m.id
-                    ? 'bg-[#2563EB] text-white dark:bg-[#3B82F6]'
-                    : 'bg-[#F3F4F6] text-[#64748B] dark:bg-[#1B202E] dark:text-[#94A3B8]'"
+                  <div class="flex items-center justify-between">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-[#10B981]/10 text-[#10B981] dark:bg-[#34D399]/15 dark:text-[#34D399]">
+                      <Wallet class="h-5 w-5" />
+                    </div>
+
+                    <div
+                      class="flex h-5 w-5 items-center justify-center rounded-full border"
+                      :class="payment.provider === 'wallet'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
+                        : 'border-[#CBD5E1] dark:border-[#475569]'"
+                    >
+                      <Check v-if="payment.provider === 'wallet'" class="h-3 w-3" stroke-width="3" />
+                    </div>
+                  </div>
+
+                  <div class="mt-4">
+                    <p class="text-[14px] font-bold text-[#0F172A] dark:text-white">
+                      Pay with wallet balance
+                    </p>
+                    <p class="mt-1 text-[11px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                      Instant payment — no redirection. Balance: {{ formatPrice(wallet.balance) }}
+                    </p>
+                  </div>
+                </button>
+
+                <!-- Paystack -->
+                <button
+                  type="button"
+                  @click="payment.provider = 'paystack'"
+                  :aria-pressed="payment.provider === 'paystack'"
+                  class="relative rounded-xl border p-4 text-left transition-all"
+                  :class="payment.provider === 'paystack'
+                    ? 'border-[#2563EB] bg-[#2563EB]/5 ring-2 ring-[#2563EB]/10 dark:border-[#3B82F6] dark:bg-[#3B82F6]/10'
+                    : 'border-[#E5E7EB] bg-white hover:border-[#2563EB]/50 dark:border-[#2E3548] dark:bg-[#121621]'"
                 >
-                  <component :is="m.icon" class="h-[18px] w-[18px]" />
-                </div>
+                  <div class="flex items-center justify-between">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0BA4DB]/10">
+                      <span class="text-lg font-black text-[#0BA4DB]">P</span>
+                    </div>
 
-                <div class="min-w-0 flex-1">
-                  <p class="text-[14px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    {{ m.label }}
-                  </p>
-                  <p class="mt-0.5 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-                    {{ m.desc }}
-                  </p>
-                </div>
+                    <div
+                      class="flex h-5 w-5 items-center justify-center rounded-full border"
+                      :class="payment.provider === 'paystack'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
+                        : 'border-[#CBD5E1] dark:border-[#475569]'"
+                    >
+                      <Check v-if="payment.provider === 'paystack'" class="h-3 w-3" stroke-width="3" />
+                    </div>
+                  </div>
 
-                <div
-                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition"
-                  :class="payment.method === m.id
-                    ? 'border-[#2563EB] dark:border-[#3B82F6]'
-                    : 'border-[#CBD5E1] dark:border-[#475569]'"
+                  <div class="mt-4">
+                    <p class="text-[14px] font-bold text-[#0F172A] dark:text-white">
+                      Paystack
+                    </p>
+                    <p class="mt-1 text-[11px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                      Card, bank transfer and other supported options.
+                    </p>
+                  </div>
+
+                  <div class="mt-3 flex items-center gap-1.5 text-[10px] font-medium text-[#16A34A]">
+                    <svg viewBox="0 0 20 20" fill="none" class="h-3.5 w-3.5">
+                      <path
+                        d="M10 2.5 4 5v4.2c0 3.8 2.6 6.5 6 8.3 3.4-1.8 6-4.5 6-8.3V5l-6-2.5Z"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                      />
+                      <path
+                        d="m7.5 10 1.7 1.7 3.5-3.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    Secure checkout
+                  </div>
+                </button>
+
+                <!-- Flutterwave -->
+                <button
+                  type="button"
+                  @click="payment.provider = 'flutterwave'"
+                  :aria-pressed="payment.provider === 'flutterwave'"
+                  class="relative rounded-xl border p-4 text-left transition-all"
+                  :class="payment.provider === 'flutterwave'
+                    ? 'border-[#2563EB] bg-[#2563EB]/5 ring-2 ring-[#2563EB]/10 dark:border-[#3B82F6] dark:bg-[#3B82F6]/10'
+                    : 'border-[#E5E7EB] bg-white hover:border-[#2563EB]/50 dark:border-[#2E3548] dark:bg-[#121621]'"
                 >
-                  <div v-if="payment.method === m.id" class="h-2.5 w-2.5 rounded-full bg-[#2563EB] dark:bg-[#3B82F6]" />
-                </div>
-              </label>
+                  <div class="flex items-center justify-between">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10">
+                      <span class="text-xl font-black text-orange-500">F</span>
+                    </div>
+
+                    <div
+                      class="flex h-5 w-5 items-center justify-center rounded-full border"
+                      :class="payment.provider === 'flutterwave'
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white dark:border-[#3B82F6] dark:bg-[#3B82F6]'
+                        : 'border-[#CBD5E1] dark:border-[#475569]'"
+                    >
+                      <Check v-if="payment.provider === 'flutterwave'" class="h-3 w-3" stroke-width="3" />
+                    </div>
+                  </div>
+
+                  <div class="mt-4">
+                    <p class="text-[14px] font-bold text-[#0F172A] dark:text-white">
+                      Flutterwave
+                    </p>
+                    <p class="mt-1 text-[11px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                      Card, bank account and other supported options.
+                    </p>
+                  </div>
+
+                  <div class="mt-3 flex items-center gap-1.5 text-[10px] font-medium text-[#16A34A]">
+                    <svg viewBox="0 0 20 20" fill="none" class="h-3.5 w-3.5">
+                      <path
+                        d="M10 2.5 4 5v4.2c0 3.8 2.6 6.5 6 8.3 3.4-1.8 6-4.5 6-8.3V5l-6-2.5Z"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linejoin="round"
+                      />
+                      <path
+                        d="m7.5 10 1.7 1.7 3.5-3.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    Secure checkout
+                  </div>
+                </button>
+              </div>
             </div>
 
-            <!-- Wallet details -->
-            <div v-if="payment.method === 'wallet'" class="space-y-4">
-              <div class="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4 dark:border-[#2E3548] dark:bg-[#1B202E]">
+            <!-- Wallet details (when wallet is selected) -->
+            <div v-if="payment.provider === 'wallet'" class="space-y-4">
+              <div class="rounded-xl bg-[#F8FAFC] p-4 dark:bg-[#1B202E]">
                 <div class="space-y-2.5">
                   <div class="flex items-center justify-between text-[13px]">
                     <span class="text-[#64748B] dark:text-[#94A3B8]">Wallet balance</span>
@@ -437,111 +550,29 @@
               </div>
             </div>
 
-            <!-- Card form -->
-            <div v-else-if="payment.method === 'card'" class="space-y-4">
-              <div>
-                <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                  Card number
-                </label>
-                <input
-                  :value="payment.cardNumber"
-                  @input="formatCard"
-                  type="text"
-                  inputmode="numeric"
-                  placeholder="1234 5678 9012 3456"
-                  :class="[
-                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] tabular-nums text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
-                    paymentErrors.cardNumber
-                      ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                  ]"
-                />
-                <p v-if="paymentErrors.cardNumber" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                  {{ paymentErrors.cardNumber }}
-                </p>
+            <!-- Provider summary (when Paystack or Flutterwave selected) -->
+            <div v-else class="rounded-xl bg-[#F8FAFC] p-4 dark:bg-[#1B202E]">
+              <div class="flex items-center justify-between">
+                <span class="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                  Payment provider
+                </span>
+                <span class="text-[13px] font-semibold capitalize text-[#0F172A] dark:text-white">
+                  {{ payment.provider }}
+                </span>
               </div>
 
-              <div>
-                <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                  Name on card
-                </label>
-                <input
-                  v-model="payment.cardName"
-                  type="text"
-                  placeholder="John Doe"
-                  :class="[
-                    'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
-                    paymentErrors.cardName
-                      ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                      : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                  ]"
-                />
-                <p v-if="paymentErrors.cardName" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                  {{ paymentErrors.cardName }}
-                </p>
+              <div class="mt-2 flex items-center justify-between">
+                <span class="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                  Amount to pay
+                </span>
+                <span class="text-[14px] font-bold tabular-nums text-[#0F172A] dark:text-white">
+                  {{ formatPrice(total) }}
+                </span>
               </div>
 
-              <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    Expiry date
-                  </label>
-                  <input
-                    :value="payment.expiry"
-                    @input="formatExpiry"
-                    type="text"
-                    inputmode="numeric"
-                    placeholder="MM/YY"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] tabular-nums text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
-                      paymentErrors.expiry
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="paymentErrors.expiry" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ paymentErrors.expiry }}
-                  </p>
-                </div>
-
-                <div>
-                  <label class="mb-1.5 block text-[12px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    CVV
-                  </label>
-                  <input
-                    v-model="payment.cvv"
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="4"
-                    placeholder="123"
-                    :class="[
-                      'h-11 w-full rounded-lg border bg-white px-3.5 text-[14px] tabular-nums text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:ring-4 dark:bg-[#1B202E] dark:text-[#EDF1F7] dark:placeholder:text-[#64748B]',
-                      paymentErrors.cvv
-                        ? 'border-[#EF4444] focus:border-[#EF4444] focus:ring-[#EF4444]/10 dark:border-[#F87171]'
-                        : 'border-[#E5E7EB] focus:border-[#2563EB] focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/15'
-                    ]"
-                  />
-                  <p v-if="paymentErrors.cvv" class="mt-1 text-[12px] text-[#EF4444] dark:text-[#F87171]">
-                    {{ paymentErrors.cvv }}
-                  </p>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2 rounded-lg bg-[#F3F4F6] px-3 py-2.5 dark:bg-[#1B202E]">
-                <ShieldCheck class="h-4 w-4 text-[#10B981] dark:text-[#34D399]" />
-                <p class="text-[12px] text-[#475569] dark:text-[#94A3B8]">
-                  Your payment information is encrypted end-to-end
-                </p>
-              </div>
-            </div>
-
-            <!-- Non-card / non-wallet -->
-            <div
-              v-else
-              class="rounded-lg border border-dashed border-[#E5E7EB] p-6 text-center dark:border-[#2E3548]"
-            >
-              <p class="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
-                You'll be redirected to complete payment after placing the order.
+              <p class="mt-3 text-[11px] leading-relaxed text-[#64748B] dark:text-[#94A3B8]">
+                You'll be redirected to {{ payment.provider === 'paystack' ? 'Paystack' : 'Flutterwave' }}'s secure
+                page to enter your card details and complete the payment.
               </p>
             </div>
 
@@ -614,14 +645,14 @@
                   <p class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8] dark:text-[#64748B]">
                     Payment
                   </p>
-                  <p class="mt-1.5 text-[14px] font-semibold text-[#0F172A] dark:text-[#EDF1F7]">
-                    {{ paymentMethods.find((m) => m.id === payment.method)?.label }}
+                  <p class="mt-1.5 text-[14px] font-semibold capitalize text-[#0F172A] dark:text-[#EDF1F7]">
+                    {{ payment.provider === 'wallet' ? 'Wallet balance' : payment.provider }}
                   </p>
-                  <p v-if="payment.method === 'card'" class="text-[13px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
-                    •••• •••• •••• {{ payment.cardNumber.replace(/\s/g, '').slice(-4) }}
-                  </p>
-                  <p v-else-if="payment.method === 'wallet'" class="text-[13px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
+                  <p v-if="payment.provider === 'wallet'" class="text-[13px] tabular-nums text-[#64748B] dark:text-[#94A3B8]">
                     Balance after payment: {{ formatPrice(wallet.balance - total) }}
+                  </p>
+                  <p v-else class="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+                    You'll be redirected to complete payment
                   </p>
                 </div>
                 <button
@@ -683,7 +714,7 @@
               >
                 <Lock class="h-4 w-4" />
                 {{ isPlacing
-                  ? (payment.method === 'wallet' ? 'Processing…' : 'Redirecting…')
+                  ? (payment.provider === 'wallet' ? 'Processing…' : 'Redirecting…')
                   : `Place order · ${formatPrice(total)}` }}
               </button>
             </div>
@@ -835,22 +866,6 @@
               </p>
             </div>
 
-            <!-- Wallet hint -->
-            <div
-              v-if="wallet.hasBalance && !canPayWithWallet"
-              class="mt-4 flex items-start gap-2 rounded-lg bg-[#EFF6FF] px-3 py-2.5 dark:bg-[#1E3A8A]/20"
-            >
-              <Wallet class="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#60A5FA]" />
-              <p class="text-[12px] leading-snug text-[#0F172A] dark:text-[#EDF1F7]">
-                Wallet balance: <strong class="tabular-nums">{{ formatPrice(wallet.balance) }}</strong>
-                —
-                <NuxtLink to="/account/wallet" class="font-semibold text-[#2563EB] hover:underline dark:text-[#60A5FA]">
-                  add {{ formatPrice(remainingAfterWallet) }} more
-                </NuxtLink>
-                to pay with wallet
-              </p>
-            </div>
-
             <!-- Security -->
             <div class="mt-4 flex items-center gap-2 rounded-lg bg-[#F3F4F6] px-3 py-2.5 dark:bg-[#1B202E]">
               <ShieldCheck class="h-4 w-4 text-[#10B981] dark:text-[#34D399]" />
@@ -870,7 +885,7 @@ import { ref, computed, reactive, watch, onMounted } from 'vue'
 import {
   ChevronLeft, ChevronRight, Lock, CreditCard, Truck, Check,
   MapPin, ShieldCheck, Building2, Tag, X, AlertCircle, Wallet,
-  Percent, Sparkles,
+  Percent, Sparkles, Home, Briefcase,
 } from 'lucide-vue-next'
 
 // ─── Explicit imports ──────────────────────────────────
@@ -886,7 +901,7 @@ import { useAddressesActions } from '@/composables/actions/addresses'
 import { useAuthStore } from '@/stores/auth'
 import { usePaymentsActions } from '@/composables/actions/payments'
 import { useNotify } from '@/composables/useNotify'
-import {useCurrency} from '@/composables/utils/useCurrency'
+import { useCurrency } from '@/composables/utils/useCurrency'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -909,7 +924,6 @@ const { formatPrice } = useCurrency()
 
 // ─── Redirect if cart empty ────────────────────────────
 onMounted(async () => {
-  // Hydrate cart if not loaded yet (fresh session)
   if (cart.isEmpty) {
     await cartActions.fetchCart().catch(() => {})
   }
@@ -919,13 +933,11 @@ onMounted(async () => {
     return
   }
 
-  // Hydrate wallet + addresses
   await Promise.all([
     walletActions.fetchWallet().catch(() => {}),
     addressesActions.fetchAddresses().catch(() => {}),
   ])
 
-  // Auto-fill from default address
   if (addressesStore.defaultAddress && !shipping.address) {
     useAddress(addressesStore.defaultAddress)
   }
@@ -975,10 +987,9 @@ const useAddress = (addr) => {
   shipping.phone = addr.phone || ''
 }
 
-// ─── Payment ───────────────────────────────────────────
+// ─── Payment (PROVIDER-BASED — no card form) ───────────
 const payment = reactive({
-  method: 'card',
-  cardNumber: '', cardName: '', expiry: '', cvv: '',
+  provider: 'paystack',
 })
 
 const paymentErrors = reactive({})
@@ -986,32 +997,12 @@ const paymentErrors = reactive({})
 const validatePayment = () => {
   Object.keys(paymentErrors).forEach((k) => delete paymentErrors[k])
 
-  if (payment.method === 'card') {
-    const num = payment.cardNumber.replace(/\s/g, '')
-    if (!num) paymentErrors.cardNumber = 'Required'
-    else if (num.length < 15) paymentErrors.cardNumber = 'Invalid card number'
-    if (!payment.cardName.trim()) paymentErrors.cardName = 'Required'
-    if (!payment.expiry.trim())   paymentErrors.expiry   = 'Required'
-    if (!payment.cvv.trim())      paymentErrors.cvv      = 'Required'
-  }
-
   // Wallet — check balance
-  if (payment.method === 'wallet' && wallet.balance < total.value) {
+  if (payment.provider === 'wallet' && wallet.balance < total.value) {
     paymentErrors.wallet = 'Insufficient wallet balance'
   }
 
   return Object.keys(paymentErrors).length === 0
-}
-
-const formatCard = (e) => {
-  let v = e.target.value.replace(/\D/g, '').slice(0, 16)
-  payment.cardNumber = v.replace(/(.{4})/g, '$1 ').trim()
-}
-
-const formatExpiry = (e) => {
-  let v = e.target.value.replace(/\D/g, '').slice(0, 4)
-  if (v.length >= 3) v = v.slice(0, 2) + '/' + v.slice(2)
-  payment.expiry = v
 }
 
 // ─── Coupon ────────────────────────────────────────────
@@ -1059,40 +1050,13 @@ const total = computed(() => discountedSubtotal.value + shippingCost.value + tax
 // ─── Wallet affordability ──────────────────────────────
 const canPayWithWallet = computed(() => wallet.balance >= total.value)
 const walletCoversPart = computed(() => wallet.balance > 0 && wallet.balance < total.value)
-const remainingAfterWallet = computed(() => Math.max(0, total.value - wallet.balance))
-
-// ─── Payment methods (reactive) ────────────────────────
-const paymentMethods = computed(() => {
-  const list = []
-
-  if (canPayWithWallet.value) {
-    list.push({
-      id: 'wallet',
-      label: 'Wallet balance',
-      icon: Wallet,
-      desc: `${formatPrice(wallet.balance)} available`,
-    })
-  }
-
-  // Card/transfer/paypal map to providers on the backend:
-  //   card → paystack
-  //   transfer → flutterwave
-  //   paypal → paystack (fallback)
-  list.push(
-    { id: 'card',     label: 'Credit / Debit card', icon: CreditCard,  desc: 'Visa, Mastercard, Verve via Paystack' },
-    { id: 'transfer', label: 'Bank transfer',        icon: Building2,   desc: 'Direct bank transfer via Flutterwave' },
-    { id: 'paypal',   label: 'PayPal',               icon: ShieldCheck, desc: 'Pay with your PayPal account' },
-  )
-
-  return list
-})
 
 // Auto-select wallet if it can cover the order
 watch(canPayWithWallet, (can) => {
-  if (can && payment.method !== 'wallet') {
-    payment.method = 'wallet'
-  } else if (!can && payment.method === 'wallet') {
-    payment.method = 'card'
+  if (can && payment.provider !== 'wallet') {
+    payment.provider = 'wallet'
+  } else if (!can && payment.provider === 'wallet') {
+    payment.provider = 'paystack'
   }
 }, { immediate: true })
 
@@ -1117,22 +1081,11 @@ const prevStep = () => {
 // ─── Place order ───────────────────────────────────────
 const isPlacing = ref(false)
 
-// Map our UI payment method → backend payment method
-const toBackendPaymentMethod = (method) => {
-  if (method === 'wallet') return 'wallet'
-  if (method === 'card') return 'card'
-  if (method === 'transfer') return 'transfer'
-  if (method === 'paypal') return 'paypal'
+// Map provider → backend paymentMethod for the order record
+const toBackendPaymentMethod = (provider) => {
+  if (provider === 'wallet') return 'wallet'
+  // Both paystack and flutterwave handle card payments → 'card' on the order
   return 'card'
-}
-
-// Map our UI payment method → payment provider (for initialize)
-const toPaymentProvider = (method) => {
-  if (method === 'card') return 'paystack'
-  if (method === 'transfer') return 'flutterwave'
-  if (method === 'opay') return 'opay'
-  if (method === 'paypal') return 'paystack'
-  return 'paystack'
 }
 
 const placeOrder = async () => {
@@ -1152,13 +1105,10 @@ const placeOrder = async () => {
         postalCode: shipping.postalCode,
         country: shipping.country,
         phone: shipping.phone,
-      }).catch(() => { /* non-blocking */ })
+      }).catch(() => {})
     }
 
     // ─── 2. Create order on backend ────────────────────
-    // If paymentMethod === 'wallet', backend debits wallet atomically
-    // and marks the order paid immediately.
-    // Otherwise, order is created as 'pending' and we initialize payment.
     const orderRes = await ordersActions.create({
       shippingAddress: {
         firstName: shipping.firstName,
@@ -1171,7 +1121,7 @@ const placeOrder = async () => {
         phone: shipping.phone,
       },
       email: shipping.email,
-      paymentMethod: toBackendPaymentMethod(payment.method),
+      paymentMethod: toBackendPaymentMethod(payment.provider),
       couponCode: appliedCoupon.value?.code,
     })
 
@@ -1185,7 +1135,6 @@ const placeOrder = async () => {
 
     // ─── 3a. Wallet payment: order is already paid ─────
     if (!requiresPayment) {
-      // Refresh cart (backend already cleared it)
       await cartActions.fetchCart().catch(() => {})
       await walletActions.fetchWallet({ force: true }).catch(() => {})
 
@@ -1199,12 +1148,11 @@ const placeOrder = async () => {
     }
 
     // ─── 3b. Direct payment: initialize provider ───────
-    const provider = toPaymentProvider(payment.method)
     const callbackUrl = `${window.location.origin}/payment/callback?orderId=${order.id}&email=${encodeURIComponent(shipping.email)}`
 
     const paymentRes = await paymentsActions.initialize({
       purpose: 'order',
-      provider,
+      provider: payment.provider,
       orderId: order.id,
       callbackUrl,
     })
