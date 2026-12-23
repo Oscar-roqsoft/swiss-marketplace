@@ -40,7 +40,7 @@
             </span>
           </button>
 
-          <SortDropdown />
+          <SortDropdown v-model="filters.sortBy" />
 
           <div class="hidden items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white p-1 shadow-sm dark:border-[#2E3548] dark:bg-[#121621] lg:flex">
             <button
@@ -146,7 +146,7 @@
 
       <!-- Empty state -->
       <div
-        v-else-if="products.items.length === 0"
+        v-else-if="filteredProducts.length === 0"
         class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E5E7EB] bg-white py-24 text-center dark:border-[#2E3548] dark:bg-[#121621]"
       >
         <div class="mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] text-[#2563EB] dark:from-[#1E3A8A]/30 dark:to-[#1E3A8A]/10 dark:text-[#60A5FA]">
@@ -176,7 +176,7 @@
           class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 lg:gap-5"
         >
           <ProductCard
-            v-for="product in products.items"
+            v-for="product in pagedProducts"
             :key="product.id"
             :product="product"
             :is-wishlisted="isWishlisted(product)"
@@ -328,7 +328,6 @@ import {
   LayoutGrid, List,
 } from 'lucide-vue-next'
 
-// ─── Explicit imports ──────────────────────────────────
 import { useProductsStore } from '@/stores/products'
 import { useProductsActions } from '@/composables/actions/products'
 import { useCategoriesStore } from '@/stores/categories'
@@ -339,7 +338,6 @@ import { useWishlistActions } from '~/composables/actions/wishlist'
 import { useAuthStore } from '@/stores/auth'
 import { useProductFilters } from '~/composables/useProductFilters'
 
-// ─── Stores & actions ──────────────────────────────────
 const products = useProductsStore()
 const productsActions = useProductsActions()
 const categoriesStore = useCategoriesStore()
@@ -350,82 +348,102 @@ const wishlistActions = useWishlistActions()
 const auth = useAuthStore()
 const { filters, reset, activeCount } = useProductFilters()
 
-// ─── Local state ───────────────────────────────────────
 const view = ref('grid')
 const filtersOpen = ref(false)
 const page = ref(1)
 const perPage = 12
 const isDesktop = ref(false)
 
-// ─── Computed ──────────────────────────────────────────
-const total = computed(() => products.pagination.total)
-const totalPages = computed(() => products.pagination.pages || 1)
-
-const categoriesWithCounts = computed(() =>
-  categoriesStore.categories.map((c) => ({
-    name: c.name,
-    slug: c.slug,
-    count: c.count || 0,
-  }))
-)
-
-const categoryLabel = (slug) =>
-  categoriesStore.categories.find((c) => c.slug === slug)?.name || slug
-
-// ─── Query builder ─────────────────────────────────────
-// Single computed — no array of getters, always valid
-const query = computed(() => ({
-  page: page.value,
-  limit: perPage,
-  sort: filters.sortBy,
-  ...(filters.categories.length === 1 ? { category: filters.categories[0] } : {}),
-  ...(filters.priceMin != null ? { minPrice: filters.priceMin } : {}),
-  ...(filters.priceMax != null ? { maxPrice: filters.priceMax } : {}),
-  ...(filters.minRating != null ? { minRating: filters.minRating } : {}),
-  ...(filters.inStockOnly ? { inStock: true } : {}),
-}))
-
-// ─── Fetch ─────────────────────────────────────────────
-const fetchProducts = async (opts = {}) => {
-  await productsActions.fetchProducts(query.value, opts)
+// ─── 1. Fetch ALL products ONCE on mount (no filters) ─────
+const loadAllProducts = async () => {
+  // Use a big limit so we have the full catalog in `products.items`
+  await productsActions.fetchProducts({ limit: 1000, page: 1 })
 }
 
-// ─── Pagination navigation ─────────────────────────────
-// Using explicit method — avoids the "page = n" template issue
+// ─── 2. Client-side filter chain — pure, no network ───────
+const filteredProducts = computed(() => {
+  let list = [...products.items]
+
+  // Categories
+  if (filters.categories.length) {
+    const set = new Set(filters.categories)
+    list = list.filter((p) => p.category && set.has(p.category.slug))
+  }
+
+  // Price
+  if (filters.priceMin != null) list = list.filter((p) => p.price >= filters.priceMin)
+  if (filters.priceMax != null) list = list.filter((p) => p.price <= filters.priceMax)
+
+  // Rating
+  if (filters.minRating != null) list = list.filter((p) => p.rating >= filters.minRating)
+
+  // Stock
+  if (filters.inStockOnly) list = list.filter((p) => p.stock > 0)
+
+  // Sort
+  switch (filters.sortBy) {
+    case 'price-asc':  list.sort((a, b) => a.price - b.price); break
+    case 'price-desc': list.sort((a, b) => b.price - a.price); break
+    case 'rating':     list.sort((a, b) => b.rating - a.rating); break
+    case 'newest':     list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()); break
+    // 'featured' → keep store order
+  }
+
+  return list
+})
+
+// ─── 3. Client-side pagination ───────────────────────────
+const total = computed(() => filteredProducts.value.length)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
+
+const pagedProducts = computed(() => {
+  const start = (page.value - 1) * perPage
+  return filteredProducts.value.slice(start, start + perPage)
+})
+
+// ─── 4. Reset to page 1 whenever filters change ──────────
+watch(
+  () => [
+    filters.categories.join(','),
+    filters.priceMin,
+    filters.priceMax,
+    filters.minRating,
+    filters.inStockOnly,
+    filters.sortBy,
+  ],
+  () => {
+    page.value = 1
+  }
+)
+
+// Keep page in range when filters shrink the list
+watch(totalPages, (tp) => {
+  if (page.value > tp) page.value = tp
+})
+
+// ─── Pagination ──────────────────────────────────────────
 const goToPage = (n) => {
   const target = Math.max(1, Math.min(totalPages.value, n))
   if (target === page.value) return
   page.value = target
-  if (typeof window !== 'undefined') {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-// ─── Filter chip helpers ───────────────────────────────
-const clearPriceRange = () => {
-  filters.priceMin = null
-  filters.priceMax = null
-}
+// ─── Chips ───────────────────────────────────────────────
+const clearPriceRange = () => { filters.priceMin = null; filters.priceMax = null }
+const clearRating     = () => { filters.minRating = null }
+const clearInStock    = () => { filters.inStockOnly = false }
 
-const clearRating = () => {
-  filters.minRating = null
-}
-
-const clearInStock = () => {
-  filters.inStockOnly = false
-}
-
-// ─── Lifecycle ─────────────────────────────────────────
+// ─── Lifecycle ───────────────────────────────────────────
 onMounted(async () => {
   const saved = localStorage.getItem('shop-view')
   if (saved === 'grid' || saved === 'list') view.value = saved
-
   updateViewport()
   window.addEventListener('resize', updateViewport)
 
   await Promise.all([
     categoriesActions.fetchCategories(),
-    fetchProducts(),
+    loadAllProducts(),
   ])
 
   if (auth.token) {
@@ -440,7 +458,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
 })
 
-// ─── Watchers ──────────────────────────────────────────
 watch(view, (v) => {
   if (typeof localStorage !== 'undefined') localStorage.setItem('shop-view', v)
 })
@@ -450,51 +467,25 @@ watch(filtersOpen, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
 })
 
-// Watch the whole computed query — one valid source
-watch(
-  query,
-  async (newQ, oldQ) => {
-    if (!oldQ) return
-
-    // Only page changed → scroll to top (no page reset)
-    if (newQ.page !== oldQ.page) {
-      if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-      }
-      await fetchProducts({ force: true })
-      return
-    }
-
-    // Filters changed → reset to page 1
-    if (page.value !== 1) {
-      page.value = 1
-      // Setting page triggers this watcher again — the recursive call will fetch
-      return
-    }
-
-    await fetchProducts({ force: true })
-  },
-  { deep: true }
-)
-
-// ─── Helpers ───────────────────────────────────────────
 const updateViewport = () => {
   if (typeof window !== 'undefined') isDesktop.value = window.innerWidth >= 1024
 }
+const onKey = (e) => { if (e.key === 'Escape') filtersOpen.value = false }
 
-const onKey = (e) => {
-  if (e.key === 'Escape') filtersOpen.value = false
-}
-
-const onAddToCart = async (p) => {
-  await cartActions.add(p, 1)
-}
-
-const onToggleWishlist = async (p) => {
-  await wishlistActions.toggle(p)
-}
-
+const onAddToCart = async (p) => { await cartActions.add(p, 1) }
+const onToggleWishlist = async (p) => { await wishlistActions.toggle(p) }
 const isWishlisted = (p) => wishlist.has(p.id)
+
+const categoryLabel = (slug) =>
+  categoriesStore.categories.find((c) => c.slug === slug)?.name || slug
+
+const categoriesWithCounts = computed(() =>
+  categoriesStore.categories.map((c) => ({
+    name: c.name,
+    slug: c.slug,
+    count: c.count || 0,
+  }))
+)
 </script>
 
 <style scoped>

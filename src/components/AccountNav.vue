@@ -145,15 +145,18 @@
   import { useWishlistStore } from '@/stores/wishlist'
   import { useWalletStore } from '@/stores/wallet'
   import {useCurrency} from '@/composables/utils/useCurrency'
+   import { useAuthActions } from '@/composables/actions/auth'
   
   defineEmits(['navigate'])
   
   const route = useRoute()
   const auth = useAuthStore()
+  const authActions = useAuthActions()
   const addresses = useAddressesStore()
   const orders = useOrdersStore()
   const wishlist = useWishlistStore()
   const wallet = useWalletStore()
+  const loggingOut = ref(false)
   
   // formatPrice is auto-imported from useCurrency composable
   const { formatPrice } = useCurrency()
@@ -176,8 +179,19 @@
     return route.path.startsWith(path)
   }
   
-  const handleLogout = () => {
-    auth.logout()
-    navigateTo('/')
+  const handleLogout = async () => {
+    if (loggingOut.value) return
+    loggingOut.value = true
+  
+    // Close mobile drawer if open
+  
+    try {
+      await authActions.logout()
+      // authActions.logout() calls navigateTo('/') internally
+      // so the page will redirect — no manual navigateTo needed
+    } catch (e) {
+      console.error('Logout error:', e)
+      loggingOut.value = false
+    }
   }
   </script>

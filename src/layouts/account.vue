@@ -100,7 +100,11 @@
   watch(mobileMenu, (open) => {
     if (typeof document === 'undefined') return
     document.body.style.overflow = open ? 'hidden' : ''
+
+
   })
+
+ 
   
   const onKey = (e) => { if (e.key === 'Escape') mobileMenu.value = false }
   onMounted(() => document.addEventListener('keydown', onKey))

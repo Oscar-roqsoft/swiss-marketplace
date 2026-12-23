@@ -5,15 +5,14 @@ import {
   LayoutGrid, List, ChevronRight,
 } from 'lucide-vue-next'
 
-// ─── Explicit imports ──────────────────────────────────
 import { useRoute } from 'vue-router'
 import { useProductsStore } from '@/stores/products'
 import { useProductsActions } from '@/composables/actions/products'
 import { useCategoriesStore } from '@/stores/categories'
 import { useCategoriesActions } from '@/composables/actions/categories'
-import { useCartActions } from '@/composables/actions/cart'
+import { useCartActions } from '~/composables/actions/cart'
 import { useWishlistStore } from '@/stores/wishlist'
-import { useWishlistActions } from '@/composables/actions/wishlist'
+import { useWishlistActions } from '~/composables/actions/wishlist'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -26,12 +25,13 @@ const wishlist = useWishlistStore()
 const wishlistActions = useWishlistActions()
 const auth = useAuthStore()
 
-// ─── Category from store (or route param) ──────────────
+// ─── Category ──────────────────────────────────────────
 const slug = computed(() => String(route.params.slug))
 
-const category = computed(() =>
-  categoriesStore.categories.find((c) => c.slug === slug.value) ||
-  categoriesStore.getBySlug(slug.value)
+const category = computed(
+  () =>
+    categoriesStore.categories.find((c) => c.slug === slug.value) ||
+    categoriesStore.getBySlug(slug.value)
 )
 
 const categoryName = computed(() => category.value?.name || slug.value)
@@ -46,25 +46,47 @@ const minRating = ref(null)
 const inStockOnly = ref(false)
 const view = ref('grid')
 
-// ─── Fetch on mount ────────────────────────────────────
-const fetchCategory = async () => {
-  // Ensure categories are loaded
-  if (categoriesStore.isEmpty) {
-    await categoriesActions.fetchCategories()
+// ─── Fetch the FULL catalog ONCE (shared cache key) ───
+// Same query key as shop.vue and home.vue → one cache
+// entry for the whole app.
+const fetchCatalog = async (opts = {}) => {
+  await productsActions.fetchProducts({ limit: 1000, page: 1 }, opts)
+}
+
+const fetchCategory = async (opts = {}) => {
+  if (!opts.force && categoriesStore.categories.length > 0) {
+    return { success: true, cached: true }
   }
+  return categoriesActions.fetchCategories(opts)
 }
 
-const fetchCategoryProducts = async (opts = {}) => {
-  const q = { category: slug.value }
-  if (minPrice.value != null) q.minPrice = minPrice.value
-  if (maxPrice.value != null) q.maxPrice = maxPrice.value
-  if (minRating.value != null) q.minRating = minRating.value
-  if (inStockOnly.value) q.inStock = true
-  q.sort = sortBy.value
-  q.limit = 100
-  await productsActions.fetchProducts(q, opts)
-}
+// ─── Client-side filter + sort (pure, no network) ─────
+const productList = computed(() => {
+  // Start from the full catalog, narrow to this category
+  let list = products.items.filter(
+    (p) => p.category?.slug === slug.value
+  )
 
+  if (minPrice.value != null) list = list.filter((p) => p.price >= minPrice.value)
+  if (maxPrice.value != null) list = list.filter((p) => p.price <= maxPrice.value)
+  if (minRating.value != null) list = list.filter((p) => p.rating >= minRating.value)
+  if (inStockOnly.value) list = list.filter((p) => p.stock > 0)
+
+  switch (sortBy.value) {
+    case 'price-asc':  list.sort((a, b) => a.price - b.price); break
+    case 'price-desc': list.sort((a, b) => b.price - a.price); break
+    case 'rating':     list.sort((a, b) => b.rating - a.rating); break
+    case 'newest':
+      list.sort((a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+      break
+  }
+
+  return list
+})
+
+// ─── Lifecycle ─────────────────────────────────────────
 onMounted(async () => {
   updateViewport()
   window.addEventListener('resize', updateViewport)
@@ -72,14 +94,8 @@ onMounted(async () => {
   const saved = localStorage.getItem('category-view')
   if (saved === 'grid' || saved === 'list') view.value = saved
 
-  await Promise.all([
-    fetchCategory(),
-    fetchCategoryProducts(),
-  ])
-
-  if (auth.token) {
-    wishlistActions.fetchWishlist().catch(() => {})
-  }
+  await fetchCategory()
+  await fetchCatalog()
 
   document.addEventListener('keydown', onKey)
 })
@@ -91,21 +107,12 @@ onBeforeUnmount(() => {
 
 // ─── Reactivity ────────────────────────────────────────
 watch(view, (v) => {
-  if (typeof localStorage !== 'undefined') localStorage.setItem('category-view', v)
+  if (typeof localStorage !== 'undefined')
+    localStorage.setItem('category-view', v)
 })
 
-watch(
-  [minPrice, maxPrice, minRating, inStockOnly, sortBy],
-  () => {
-    fetchCategoryProducts({ force: true })
-  },
-  { deep: true }
-)
-
-// Refetch on slug change
-watch(slug, async () => {
-  await fetchCategoryProducts({ force: true })
-})
+// No watcher on slug — productList recomputes automatically.
+// No watcher on filters/sort — same reason.
 
 watch(filtersOpen, (open) => {
   if (typeof document === 'undefined') return
@@ -123,8 +130,7 @@ const onKey = (e) => {
 
 const activeFilterCount = computed(() => {
   let n = 0
-  if (minPrice.value !== null) n++
-  if (maxPrice.value !== null) n++
+  if (minPrice.value !== null || maxPrice.value !== null) n++
   if (minRating.value !== null) n++
   if (inStockOnly.value) n++
   return n
@@ -138,26 +144,15 @@ const resetFilters = () => {
   sortBy.value = 'featured'
 }
 
-const productList = computed(() => products.items)
 const isLoading = computed(() => products.loading && products.isEmpty)
 
-const onAddToCart = async (p) => {
-  await cartActions.add(p, 1)
-}
-
-const onToggleWishlist = async (p) => {
-  await wishlistActions.toggle(p)
-}
-
+// ─── Card handlers ─────────────────────────────────────
+// NOTE: ProductCard handles its own add/toggle clicks,
+// so these parent listeners are optional. Keep them only
+// if your ProductCard emits events (older version did).
+const onAddToCart = (p) => cartActions.add(p, 1)
+const onToggleWishlist = (p) => wishlistActions.toggle(p)
 const isWishlisted = (p) => wishlist.has(p.id)
-
-const sortOptions = [
-  { label: 'Featured',          value: 'featured' },
-  { label: 'Price: Low → High', value: 'price-asc' },
-  { label: 'Price: High → Low', value: 'price-desc' },
-  { label: 'Highest rated',     value: 'rating' },
-  { label: 'Newest',            value: 'newest' },
-]
 </script>
 
 <template>
@@ -230,17 +225,7 @@ const sortOptions = [
             </span>
           </button>
 
-          <div class="relative">
-            <select
-              v-model="sortBy"
-              class="h-10 cursor-pointer appearance-none rounded-lg border border-[#E5E7EB] bg-white pl-3.5 pr-9 text-[13px] font-semibold text-[#0F172A] shadow-sm outline-none transition hover:border-[#94A3B8] focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 dark:border-[#2E3548] dark:bg-[#121621] dark:text-[#EDF1F7] dark:hover:border-[#64748B]"
-            >
-              <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
-            <ChevronRight class="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-90 text-[#94A3B8] dark:text-[#64748B]" />
-          </div>
+          <SortDropdown v-model="sortBy" />
 
           <div class="hidden items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white p-1 shadow-sm dark:border-[#2E3548] dark:bg-[#121621] lg:flex">
             <button

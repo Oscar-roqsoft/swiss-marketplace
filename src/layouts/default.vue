@@ -864,21 +864,26 @@
   ]
   
   // ─── Handlers ──────────────────────────────────────────
-  const searchProducts = () => {
+  const searchProducts = async() => {
     const q = searchQuery.value.trim()
     if (!q) return
-  
-    navigateTo({
-      path: '/search',
-      query: { q },
-    })
-  
+     await navigateTo({ path: '/search', query: { q } })
     menuOpen.value = false
   }
   
   const handleLogout = async () => {
-    accountMenu.value = false
-    await authActions.logout()
+   
+  
+    // Close mobile drawer if open
+  
+    try {
+      await authActions.logout()
+      // authActions.logout() calls navigateTo('/') internally
+      // so the page will redirect — no manual navigateTo needed
+    } catch (e) {
+      console.error('Logout error:', e)
+      
+    }
   }
   
   const subscribe = () => {

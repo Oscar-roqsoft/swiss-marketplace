@@ -581,45 +581,71 @@ const formatPrice = (amount) => {
   }
 }
 
+const resetSelectors = () => {
+  if (product.value?.colors?.length) {
+    selectedColor.value = product.value.colors[0].value
+  } else {
+    selectedColor.value = null
+  }
+  if (product.value?.sizes?.length) {
+    selectedSize.value = product.value.sizes[0].value
+  } else {
+    selectedSize.value = null
+  }
+}
+
+// ─── Load product + related + reviews (optimized) ──────
+const loadProduct = async (id, opts) => {
+  // 1. getOrFetchProduct — uses store cache first, fetches only if missing
+  await productsActions.getOrFetchProduct(id, opts)
+
+  if (!product.value) return
+
+  resetSelectors()
+
+  // 2. Related products — cache-aware (per-product)
+  //    Don't refetch if we already have related for this product and it's fresh
+  if (opts?.force || products.relatedId !== id) {
+    productsActions.fetchRelated(id, 5, { force: opts?.force })
+  }
+
+  // 3. Reviews — cache-aware (per-product, we can check distribution presence)
+  //    Skip if we already fetched reviews for this product recently
+  if (opts?.force || reviewsStore.loading === false) {
+    reviewsActions.fetchForProduct(id, reviewSort.value)
+  }
+}
+
 // ─── Lifecycle: fetch product + related + reviews ──────
 onMounted(async () => {
   const id = String(route.params.id)
   if (!id) return
 
-  // Fetch product (cached)
-  await productsActions.fetchProduct(id)
+  await loadProduct(id)
 
-  // Reset selectors for new product
-  if (product.value) {
-    if (product.value.colors?.length) selectedColor.value = product.value.colors[0].value
-    if (product.value.sizes?.length)  selectedSize.value = product.value.sizes[0].value
-
-    // Fetch related + reviews in parallel
-    await Promise.all([
-      productsActions.fetchRelated(id, 5),
-      reviewsActions.fetchForProduct(id, reviewSort.value),
-    ])
-  }
-
-  // Hydrate wishlist if logged in
-  if (auth.token) {
-    await wishlistActions.fetchWishlist().catch(() => {})
+  // Hydrate wishlist only once per session if logged in
+  if (auth.token && wishlist.productIds.length === 0) {
+    wishlistActions.fetchWishlist().catch(() => {})
   }
 })
 
 // Watch product id changes (navigating between product pages)
-watch(() => route.params.id, async (newId) => {
-  if (!newId) return
-  await productsActions.fetchProduct(String(newId), { force: true })
-  if (product.value) {
-    if (product.value.colors?.length) selectedColor.value = product.value.colors[0].value
-    if (product.value.sizes?.length)  selectedSize.value = product.value.sizes[0].value
-    await Promise.all([
-      productsActions.fetchRelated(String(newId), 5, { force: true }),
-      reviewsActions.fetchForProduct(String(newId), reviewSort.value),
-    ])
+watch(
+  () => route.params.id,
+  async (newId) => {
+    if (!newId) return
+    const id = String(newId)
+
+    // ✅ Skip if this product is already `current` (returning to same product)
+    if (products.currentId === id && products.current) {
+      return
+    }
+
+    // ✅ Skip if product is in `items` and fresh — `getOrFetchProduct` handles this
+    //    But we still want to switch `current` to the new product
+    await loadProduct(id)
   }
-})
+)
 
 // ─── Handlers ──────────────────────────────────────────
 const addToCart = async () => {
