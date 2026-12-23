@@ -156,19 +156,27 @@
   import { ref, computed, onMounted, watch } from 'vue'
   import { ChevronRight, LayoutGrid, List, Package } from 'lucide-vue-next'
   
+  // ─── Explicit imports ─────────────────────────────────
+  import { useCartActions } from '@/composables/actions/cart'
+  import { useWishlistStore } from '@/stores/wishlist'
+  import { useWishlistActions } from '@/composables/actions/wishlist'
+  import { useAuthStore } from '@/stores/auth'
+  
   const props = defineProps({
     title:       { type: String, required: true },
     subtitle:    { type: String, required: true },
     icon:        { type: [Object, Function], required: true },
     accentColor: { type: String, default: '#2563EB' },
     products:    { type: Array, required: true },
-    defaultSort: { type: String, default: 'featured' }
+    defaultSort: { type: String, default: 'featured' },
   })
   
-  const cart = useCartStore()
+  const cartActions = useCartActions()
   const wishlist = useWishlistStore()
+  const wishlistActions = useWishlistActions()
+  const auth = useAuthStore()
   
-  // Sort state
+  // ─── Sort + view state ────────────────────────────────
   const sortBy = ref(props.defaultSort)
   const view = ref('grid')
   
@@ -177,10 +185,10 @@
     { label: 'Price: Low → High', value: 'price-asc' },
     { label: 'Price: High → Low', value: 'price-desc' },
     { label: 'Highest rated',     value: 'rating' },
-    { label: 'Newest',            value: 'newest' }
+    { label: 'Newest',            value: 'newest' },
   ]
   
-  // Load saved view
+  // ─── View persistence ─────────────────────────────────
   onMounted(() => {
     const saved = localStorage.getItem('collection-view')
     if (saved === 'grid' || saved === 'list') view.value = saved
@@ -190,28 +198,39 @@
     if (typeof localStorage !== 'undefined') localStorage.setItem('collection-view', v)
   })
   
-  // Sorted list
+  // ─── Sorted list (pure, no network) ───────────────────
   const sorted = computed(() => {
     const list = [...props.products]
     const s = sortBy.value
     if (s === 'price-asc')  list.sort((a, b) => a.price - b.price)
     if (s === 'price-desc') list.sort((a, b) => b.price - a.price)
-    if (s === 'rating')     list.sort((a, b) => b.rating - a.rating)
-    if (s === 'newest')     list.sort((a, b) => b.id - a.id)
+    if (s === 'rating')     list.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+    if (s === 'newest') {
+      list.sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime()
+      )
+    }
     return list
   })
   
-  // Cart / wishlist
+  // ─── Cart + wishlist handlers ─────────────────────────
+  // NOTE: If your ProductCard calls the actions itself
+  // (newer version), these parent handlers are dead code
+  // and can be removed. If ProductCard still emits
+  // `add-to-cart`/`toggle-wishlist`, keep them.
   const onAddToCart = (p) => {
-    cart.add({ id: p.id, name: p.name, price: p.price, image: p.image })
+    if (!p?.id) return
+    cartActions.add(p, 1)
   }
+  
   const onToggleWishlist = (p) => {
-    wishlist.toggle({
-      id: p.id, name: p.name, price: p.price, oldPrice: p.oldPrice,
-      rating: p.rating, reviews: p.reviews, image: p.image, badge: p.badge
-    })
+    if (!p?.id) return
+    wishlistActions.toggle(p)
   }
-  const isWishlisted = (p) => wishlist.has(p.id)
+  
+  const isWishlisted = (p) => (p?.id ? wishlist.has(p.id) : false)
   </script>
   
   <style scoped>

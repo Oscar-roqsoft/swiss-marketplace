@@ -1,13 +1,28 @@
 <script setup>
 import { computed } from 'vue'
 import { Sparkles } from 'lucide-vue-next'
-import { PRODUCTS } from '@/composables/utils/products'
+import { useProductsStore } from '@/stores/products'
+import { useProductsActions } from '@/composables/actions/products'
 
+const productsStore = useProductsStore()
+const productsActions = useProductsActions()
+
+onMounted(() => {
+  // Same query key as shop/category/home → cached hit if already loaded
+  if (!productsStore.items.length) {
+    productsActions.fetchProducts({ limit: 1000, page: 1 }).catch(() => {})
+  }
+})
 const newArrivals = computed(() =>
-  PRODUCTS
-    .filter(p => p.isLatest)
-    .sort((a, b) => b.id - a.id)
+  productsStore.items
+    .filter((p) => p.isLatest && p.oldPrice)
+    .sort((a, b) => {
+      const da = (a.oldPrice - a.price) / a.oldPrice
+      const db = (b.oldPrice - b.price) / b.oldPrice
+      return db - da
+    })
 )
+
 </script>
 
 <template>

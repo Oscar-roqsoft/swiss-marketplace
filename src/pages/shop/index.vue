@@ -348,11 +348,13 @@ const wishlistActions = useWishlistActions()
 const auth = useAuthStore()
 const { filters, reset, activeCount } = useProductFilters()
 
+const route = useRoute()
 const view = ref('grid')
 const filtersOpen = ref(false)
 const page = ref(1)
 const perPage = 12
 const isDesktop = ref(false)
+const searchQuery = ref('')
 
 // ─── 1. Fetch ALL products ONCE on mount (no filters) ─────
 const loadAllProducts = async () => {
@@ -360,9 +362,26 @@ const loadAllProducts = async () => {
   await productsActions.fetchProducts({ limit: 1000, page: 1 })
 }
 
-// ─── 2. Client-side filter chain — pure, no network ───────
 const filteredProducts = computed(() => {
   let list = [...products.items]
+
+  const q = filters.search.trim().toLowerCase()
+  if (q) {
+    list = list.filter((p) => {
+      const haystack = [
+        p.name,
+        p.brand,
+        p.description,
+        p.sku,
+        p.category?.name,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(q)
+    })
+  }
+
 
   // Categories
   if (filters.categories.length) {
@@ -415,7 +434,19 @@ watch(
     page.value = 1
   }
 )
+watch(searchQuery, (q) => {
+  // Only mirror to filters when the shop page is active
+  if (route.path === '/shop') filters.search = q
+})
 
+// When arriving at /shop with ?q=… in URL, seed the input
+watch(
+  () => route.query.q,
+  (q) => {
+    if (typeof q === 'string') searchQuery.value = q
+  },
+  { immediate: true }
+)
 // Keep page in range when filters shrink the list
 watch(totalPages, (tp) => {
   if (page.value > tp) page.value = tp

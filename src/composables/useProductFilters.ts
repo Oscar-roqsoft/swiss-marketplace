@@ -7,7 +7,8 @@ export interface Filters {
   priceMax: number | null
   minRating: number | null
   inStockOnly: boolean
-  sortBy: 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest'
+  sortBy: 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest',
+  search: string 
 }
 
 // ── Module-scoped: created ONCE, shared by every caller ──
@@ -18,6 +19,7 @@ const filters = reactive<Filters>({
   minRating: null,
   inStockOnly: false,
   sortBy: 'featured',
+  search: '', 
 })
 
 const reset = () => {
